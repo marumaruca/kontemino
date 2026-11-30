@@ -1,0 +1,2280 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="kontemino">
+<title>kontemino</title>
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<style>
+/* Layout: a drawing desk with the storyboard paper at its centre, the cut sheet on the right, the film-strip timeline under the paper */
+:root{
+  --desk:#e3e8ec; --panel:#f6f8f9; --raise:#ffffff; --line:#cbd3da; --ink:#18212a; --mute:#5a6876;
+  --blue:#2a76b8; --blue-soft:#d8e8f5; --red:#c93c32; --red-soft:#f7dedb; --block:#ffffff; --track:#d6dde3;
+  --paper:#ffffff; --aclip:#dcefe4; --aclip-b:#7fb596; --wave:#2f7d52;
+  --f-ui:"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --gut-l:max(16px, env(safe-area-inset-left, 0px));
+  --gut-r:max(16px, env(safe-area-inset-right, 0px));
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --desk:#0f1317; --panel:#171c22; --raise:#1e252d; --line:#2d3640; --ink:#e3e9ef; --mute:#93a1af;
+  --blue:#6aaee8; --blue-soft:#1d3348; --red:#ef6a5e; --red-soft:#3a201e; --block:#212931; --track:#141a20; --aclip:#1d3527; --aclip-b:#3f7a58; --wave:#7fd0a1; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --desk:#0f1317; --panel:#171c22; --raise:#1e252d; --line:#2d3640; --ink:#e3e9ef; --mute:#93a1af;
+  --blue:#6aaee8; --blue-soft:#1d3348; --red:#ef6a5e; --red-soft:#3a201e; --block:#212931; --track:#141a20; --aclip:#1d3527; --aclip-b:#3f7a58; --wave:#7fd0a1; color-scheme:dark }
+
+html,body{height:100%}
+body{background:var(--desk);color:var(--ink);font-family:var(--f-ui);font-size:14px;display:flex;flex-direction:column;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+/* header */
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-block:8px;padding-left:var(--gut-l);padding-right:var(--gut-r);background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:900;font-size:16px;letter-spacing:.06em;white-space:nowrap}
+.brand i{display:inline-block;width:22px;height:13px;border:2px solid var(--ink);border-radius:2px;position:relative}
+.brand i::after{content:"";position:absolute;inset:2px;border:1px dashed var(--blue)}
+.brand .ver{font:500 11px var(--f-num);letter-spacing:0;color:var(--mute)}
+.title-in{flex:1 1 180px;min-width:0;max-width:340px;border:1px solid transparent;background:transparent;border-radius:6px;padding:5px 8px;font-weight:700}
+.title-in:hover,.title-in:focus{border-color:var(--line);background:var(--raise)}
+.status{font-size:12px;color:var(--mute);display:flex;gap:8px;align-items:center;white-space:nowrap;flex:none}
+#saveState{display:inline-block;width:9.5em;overflow:hidden;text-overflow:ellipsis}
+.badge{font-size:11px;padding:2px 7px;border-radius:99px;background:var(--red-soft);color:var(--red);font-weight:700}
+.spacer{flex:1}
+.grp{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--raise);border-radius:7px;padding:6px 11px;cursor:pointer;white-space:nowrap;line-height:1.2}
+.btn:hover{border-color:var(--blue)}
+.btn:disabled{opacity:.4;cursor:default;border-color:var(--line)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+[data-theme="dark"] .btn.primary{color:#0f1317}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .btn.primary{color:#0f1317} }
+.btn.danger{color:var(--red)}
+.btn.icon{padding:6px 8px}
+.btn svg{width:16px;height:16px;flex:none}
+.sep{width:1px;align-self:stretch;background:var(--line);margin-inline:2px}
+
+/* main */
+.main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 320px}
+.work{display:flex;flex-direction:column;min-width:0;min-height:0}
+.tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-block:7px;padding-left:var(--gut-l);padding-right:12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:var(--raise);padding:6px 9px;cursor:pointer;display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--blue-soft);color:var(--blue);font-weight:700}
+.seg svg{width:16px;height:16px}
+.swatches{display:grid;grid-template-columns:repeat(8,22px);gap:4px}
+.sw{width:22px;height:22px;border-radius:50%;border:2px solid var(--raise);box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--blue)}
+.swatches.is-off .sw{opacity:.35}
+.size{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.size input{width:96px;accent-color:var(--blue)}
+.size output{font-family:var(--f-num);min-width:2.6em;color:var(--ink)}
+.chk{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--mute);cursor:pointer;white-space:nowrap}
+.chk input{accent-color:var(--blue)}
+.selbar{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center;font-size:12px;color:var(--blue);font-weight:700;background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:5px 6px 5px 12px;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap;z-index:3}
+
+.stage{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;background:var(--desk);cursor:crosshair}
+.stage.is-lasso{cursor:default}
+.paper{position:absolute;left:0;top:0;transform-origin:0 0;background:var(--paper);box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 30px rgba(20,30,40,.14)}
+.paper canvas,.paper img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.safe{position:absolute;inset:5%;border:1px dashed rgba(42,118,184,.6);pointer-events:none}
+.safe::after{content:"";position:absolute;inset:5.6%;border:1px dotted rgba(42,118,184,.45)}
+#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stage-hint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--mute);pointer-events:none}
+.play-tag{position:absolute;right:12px;top:10px;font:600 12px var(--f-num);color:var(--red);background:var(--raise);border:1px solid var(--line);padding:3px 8px;border-radius:99px}
+
+/* sheet */
+.sheet{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px var(--gut-r) 18px 16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.note{font-size:12px;line-height:1.6;background:var(--blue-soft);border-radius:8px;padding:9px 11px;display:flex;gap:8px;align-items:flex-start}
+.note button{margin-left:auto;border:0;background:transparent;color:var(--blue);cursor:pointer;font-weight:700;white-space:nowrap}
+.sheet-head{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;border-bottom:2px solid var(--ink);padding-bottom:8px}
+.eyebrow{font:600 11px var(--f-num);letter-spacing:.14em;color:var(--mute);display:block}
+.cutno{font:600 40px/1 var(--f-num);letter-spacing:-.02em}
+.cutmeta{text-align:right;font-size:12px;color:var(--mute);line-height:1.6}
+.cutmeta b{font-family:var(--f-num);color:var(--ink);font-weight:600}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld>label,.fld>.lab{font-size:12px;font-weight:700;letter-spacing:.04em;display:flex;justify-content:space-between;align-items:baseline}
+.fld small{font-weight:400;color:var(--mute)}
+.dur{display:flex;align-items:center;gap:6px;font-family:var(--f-num)}
+.dur input{width:64px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--raise);font-family:var(--f-num);font-size:16px;text-align:right}
+.dur span{color:var(--mute)}
+.dur .plus{font-size:18px;color:var(--ink)}
+textarea{width:100%;min-height:88px;resize:vertical;border:1px solid var(--line);border-radius:7px;background:var(--raise);padding:8px 10px;line-height:1.6;box-sizing:border-box}
+textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.acts .btn{justify-content:center}
+.acts-lab{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--mute);margin-bottom:-8px}
+
+/* timeline */
+.tl{border-top:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;flex:none}
+.transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-block:6px;padding-left:var(--gut-l);padding-right:12px}
+.tc{font:600 15px var(--f-num);font-variant-numeric:tabular-nums}
+.tc-sub{font:500 12px var(--f-num);color:var(--mute)}
+.zoom{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.zoom input{width:110px;accent-color:var(--blue)}
+.tl-scroll{overflow-x:auto;overflow-y:hidden;background:var(--track);border-top:1px solid var(--line)}
+.tl-inner{position:relative;height:212px}
+.ruler{position:absolute;left:0;right:0;top:0;height:22px;cursor:ew-resize;touch-action:none;border-bottom:1px solid var(--line);background:var(--panel)}
+.tick{position:absolute;bottom:0;width:1px;height:6px;background:var(--mute);opacity:.6}
+.tick.lab{height:10px;opacity:1}
+.tick.sub{height:3px;opacity:.35}
+.tick span{position:absolute;left:3px;bottom:7px;font:500 10px var(--f-num);color:var(--mute);white-space:nowrap}
+.track{position:absolute;left:0;right:0;top:22px;height:106px;touch-action:pan-x}
+.alane{position:absolute;left:0;right:0;height:42px;border-top:1px solid var(--line);touch-action:pan-x}
+.alane[data-t="0"]{top:128px}
+.alane[data-t="1"]{top:170px}
+.alabel{position:sticky;left:0;z-index:7;display:inline-block;margin:3px 0 0 2px;padding:1px 5px;border-radius:4px;background:var(--panel);border:1px solid var(--line);font:600 10px var(--f-num);color:var(--mute);cursor:pointer;user-select:none;-webkit-user-select:none}
+.alabel.is-mute{text-decoration:line-through;opacity:.55}
+.aclip{position:absolute;top:4px;bottom:4px;box-sizing:border-box;background:var(--aclip);border:1px solid var(--aclip-b);border-radius:5px;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.aclip.is-sel{box-shadow:0 0 0 2px var(--blue);z-index:2}
+.aclip.is-mute{opacity:.45}
+.aclip canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.aname{position:absolute;left:6px;top:1px;right:6px;font-size:10px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.ah{position:absolute;top:0;bottom:0;width:9px;cursor:ew-resize}
+.ah.l{left:0;border-left:3px solid var(--aclip-b)}
+.ah.r{right:0;border-right:3px solid var(--aclip-b)}
+.clipbar{top:auto;bottom:10px}
+.clipbar input[type=range]{width:90px;accent-color:var(--blue)}
+.clipbar output{font-family:var(--f-num);min-width:3em;color:var(--ink)}
+.blk{position:absolute;top:8px;height:92px;box-sizing:border-box;background:var(--block);border:1px solid var(--line);border-radius:6px;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none}
+.blk.is-sel{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.blk.is-drag{opacity:.85;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25);cursor:grabbing}
+.blk-top{display:flex;justify-content:space-between;gap:4px;padding:3px 6px 2px;font:600 11px var(--f-num);white-space:nowrap;overflow:hidden}
+.blk-np{color:var(--mute);font-weight:500}
+.blk-dur{color:var(--red)}
+.pnl{position:absolute;top:19px;bottom:0;box-sizing:border-box}
+.pnl+.pnl{border-left:1px dashed var(--mute)}
+.blk-th{position:absolute;top:0;left:3px;right:3px;bottom:3px;background:#fff;border-radius:3px;overflow:hidden}
+.pnl.is-sel .blk-th{box-shadow:inset 0 0 0 2px var(--blue)}
+.blk-th img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.blk-h{position:absolute;right:0;top:0;bottom:0;width:12px;cursor:ew-resize;touch-action:none;background:linear-gradient(90deg,transparent 4px,var(--line) 4px,var(--line) 5px,transparent 5px,transparent 7px,var(--line) 7px,var(--line) 8px,transparent 8px)}
+.pnl.is-sel .blk-h{background:linear-gradient(90deg,transparent 4px,var(--blue) 4px,var(--blue) 5px,transparent 5px,transparent 7px,var(--blue) 7px,var(--blue) 8px,transparent 8px)}
+.blk-add{position:absolute;top:10px;height:88px;width:44px;border:1px dashed var(--line);border-radius:6px;background:transparent;cursor:pointer;color:var(--mute);font-size:20px}
+.blk-add:hover{border-color:var(--blue);color:var(--blue)}
+.drop{position:absolute;top:4px;bottom:4px;width:3px;margin-left:-2px;background:var(--blue);border-radius:2px;pointer-events:none}
+.playhead{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--red);pointer-events:none;z-index:6}
+.playhead::before{content:"";position:absolute;left:-7px;top:0;border:6px solid transparent;border-top:8px solid var(--red)}
+
+/* dialog + toast */
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--ink);padding:0;max-width:min(440px,calc(100vw - 32px));width:100%}
+dialog::backdrop{background:rgba(10,14,18,.45)}
+.dlg-in{padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.dlg-in h2{margin:0;font-size:17px;text-wrap:balance}
+.dlg-body{font-size:13px;line-height:1.7;display:flex;flex-direction:column;gap:10px}
+.dlg-body p{margin:0}
+.dlg-act{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:9px 11px;cursor:pointer}
+.opt input{margin-top:3px;accent-color:var(--blue)}
+.opt b{display:block}
+.opt small{color:var(--mute)}
+.spec{font:500 12px var(--f-num);color:var(--mute)}
+.prog{height:8px;background:var(--track);border-radius:99px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--blue);transition:width .15s}
+.toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom, 0px));display:flex;flex-direction:column;gap:8px;z-index:50;width:max-content;max-width:calc(100vw - 32px)}
+.toast{background:var(--ink);color:var(--desk);border-radius:9px;padding:9px 14px;font-size:13px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast button{border:0;background:transparent;color:var(--blue-soft);font-weight:700;cursor:pointer}
+
+/* phones and short screens: stack and scroll */
+@media (max-width: 860px), (max-height: 560px){
+  html,body{height:auto}
+  body{overflow:auto}
+  .main{grid-template-columns:minmax(0,1fr)}
+  .stage{flex:none;height:min(calc(100vw * .5625 + 28px), 70vh);height:min(calc(100vw * .5625 + 28px), 70svh)}
+  .sheet{border-left:0;border-top:1px solid var(--line);padding-left:var(--gut-l)}
+  .bar .title-in{order:5;flex-basis:100%;max-width:none}
+  .stage-hint{display:none}
+  .seg button .lb{display:none}
+}
+@media (prefers-reduced-motion: reduce){ .prog i{transition:none} }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand"><i aria-hidden="true"></i>kontemino<span class="ver" id="appVer"></span></div>
+  <input id="title" class="title-in" placeholder="作品タイトル" aria-label="作品タイトル" autocomplete="off">
+  <div class="status"><span id="saveState">この端末に保存済み</span><span id="fileBadge" class="badge" style="visibility:hidden">ファイル未保存</span></div>
+  <div class="spacer"></div>
+  <div class="grp">
+    <button class="btn" id="bNew" type="button">新規</button>
+    <button class="btn" id="bOpen" type="button">開く</button>
+    <button class="btn" id="bSave" type="button" title="プロジェクトを.zipで保存 (Ctrl+S)">保存</button>
+    <span class="sep"></span>
+    <button class="btn" id="bPdf" type="button">PDF出力</button>
+    <button class="btn primary" id="bMp4" type="button">MP4出力</button>
+  </div>
+</header>
+
+<div class="main">
+  <section class="work">
+    <div class="tools" role="toolbar" aria-label="描画ツール">
+      <div class="seg">
+        <button type="button" id="tPen" data-tool="pen" aria-pressed="true" title="ペン:線を描く (B)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 13l1-3.5L11 2.5l2.5 2.5L6.5 12z"/><path d="M9.5 4l2.5 2.5"/></svg><span class="lb">ペン</span></button>
+        <button type="button" id="tFill" data-tool="fill" aria-pressed="false" title="塗り:線の下に太いペンで塗る (F)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 13.5c2-.3 3-1.4 3.4-3"/><path d="M5.9 10.5l1.6 1.6 6-6.4a1.6 1.6 0 00-2.2-2.3z"/><path d="M8.5 13.5h5" stroke-width="2.6" stroke-linecap="round" opacity=".45"/></svg><span class="lb">塗り</span></button>
+        <button type="button" id="tEraser" data-tool="eraser" aria-pressed="false" title="消しゴム:なぞった部分を消す (E)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6 13.5h7.5"/><path d="M2.8 9.7l6.4-6.4a1.4 1.4 0 012 0l2.5 2.5a1.4 1.4 0 010 2L8.2 13.3H5.4z"/><path d="M6 6.5l4.5 4.5"/></svg><span class="lb">消しゴム</span></button>
+        <button type="button" id="tLasso" data-tool="lasso" aria-pressed="false" title="投げ縄:囲んだ線を選んで移動・拡大縮小・回転・削除 (L)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2.2 1.8"><path d="M8 2.5c3.3 0 5.8 1.6 5.8 3.7S11.3 10 8 10 2.2 8.3 2.2 6.2 4.7 2.5 8 2.5z"/><path d="M5 9.5c-.6 1.5-.2 3 1.4 4" stroke-dasharray="none"/></svg><span class="lb">投げ縄</span></button>
+      </div>
+      <div class="swatches" id="swatches" role="group" aria-label="色"></div>
+      <label class="size" id="sizeBox"><span id="sizeLab">太さ</span><input id="tSize" type="range" min="0" max="1000" value="300"><output id="tSizeOut">5</output></label>
+      <span class="sep"></span>
+      <button class="btn icon" id="tUndo" type="button" title="元に戻す (Ctrl+Z)" aria-label="元に戻す"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3L2 6l3 3"/><path d="M2.5 6H10a4 4 0 010 8H7"/></svg></button>
+      <button class="btn icon" id="tRedo" type="button" title="やり直す (Ctrl+Shift+Z)" aria-label="やり直す"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3l3 3-3 3"/><path d="M13.5 6H6a4 4 0 000 8h3"/></svg></button>
+      <button class="btn" id="tImg" type="button" title="画像を下絵として読み込む(線・塗りの下に敷かれます)">下絵</button>
+      <button class="btn danger" id="tClear" type="button" title="このカットの絵を消す">全消去</button>
+      <span class="spacer"></span>
+      <label class="chk" title="タッチは移動・拡大だけにして、スタイラスでのみ描きます"><input type="checkbox" id="tPenOnly">指で描かない</label>
+      <label class="chk"><input type="checkbox" id="tSafe" checked>セーフ枠</label>
+      <button class="btn" id="tFit" type="button" title="紙全体を表示">全体</button>
+    </div>
+    <div class="stage" id="stage">
+      <div class="paper" id="paper">
+        <img id="bgImg" alt="" hidden>
+        <canvas id="cvFill" width="960" height="540" aria-hidden="true"></canvas>
+        <canvas id="cvLine" width="960" height="540" aria-label="カットの絵"></canvas>
+        <canvas id="cvLive" width="960" height="540" aria-hidden="true"></canvas>
+        <canvas id="pv" width="1920" height="1080" hidden></canvas>
+        <div class="safe" id="safe"></div>
+      </div>
+      <canvas id="ov" aria-hidden="true"></canvas>
+      <div class="selbar" id="selBar" hidden><span id="selCount">0本</span><button class="btn danger" id="selDel" type="button" title="選択した線を削除 (Delete)">削除</button><button class="btn" id="selNone" type="button" title="選択を解除 (Esc)">解除</button></div>
+      <div class="selbar clipbar" id="clipBar" hidden><span id="clipName">音声</span><label class="size">音量<input id="clipGain" type="range" min="0" max="200" value="100"></label><output id="clipGainOut">100%</output><button class="btn danger" id="clipDel" type="button" title="この音声クリップを削除 (Delete)">削除</button><button class="btn" id="clipNone" type="button">閉じる</button></div>
+      <div class="stage-hint">ホイールで移動 · Ctrl+ホイールで拡大 · Alt+ドラッグか中ボタンで紙を動かす</div>
+      <div class="play-tag" id="playTag" hidden>PLAY</div>
+    </div>
+    <div class="tl">
+      <div class="transport">
+        <button class="btn icon" id="pHome" type="button" title="先頭へ (Home)" aria-label="先頭へ"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="2.5" y="3" width="2" height="10" rx=".5"/><path d="M13.5 3.6v8.8a.6.6 0 01-.9.5L6 8.5a.6.6 0 010-1l6.6-4.4a.6.6 0 01.9.5z"/></svg></button>
+        <button class="btn" id="pPlay" type="button" title="再生 / 停止 (Space)"><svg viewBox="0 0 16 16" fill="currentColor" id="playIco"><path d="M4 2.8v10.4a.6.6 0 00.9.5l8.2-5.2a.6.6 0 000-1L4.9 2.3a.6.6 0 00-.9.5z"/></svg><span id="playLab">再生</span></button>
+        <span class="tc" id="tcNow">00:00+00</span>
+        <span class="tc-sub">/ <span id="tcTotal">00:00+00</span> · <span id="tcInfo">0カット</span> · 24fps</span>
+        <span class="spacer"></span>
+        <label class="zoom">表示幅<input id="zoom" type="range" min="12" max="240" value="64"></label>
+        <button class="btn" id="pAudio" type="button" title="音声ファイルを再生位置に読み込む">＋ 音声</button>
+        <button class="btn" id="pAddPanel" type="button">＋ パネル</button>
+        <button class="btn" id="pAdd" type="button">＋ カット</button>
+      </div>
+      <div class="tl-scroll" id="tlScroll">
+        <div class="tl-inner" id="tlInner">
+          <div class="ruler" id="ruler"></div>
+          <div class="track" id="track"></div>
+          <div class="alane" data-t="0" id="lane0"></div>
+          <div class="alane" data-t="1" id="lane1"></div>
+          <div class="drop" id="drop" hidden></div>
+          <div class="playhead" id="playhead"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="sheet" aria-label="カット情報">
+    <div class="note" id="sampleNote" hidden><span>サンプルのコンテです。自由に描き足して試せます。「新規」を押すと白紙から始められます。</span><button type="button" id="noteClose">閉じる</button></div>
+    <div class="sheet-head">
+      <div><span class="eyebrow">CUT</span><span class="cutno" id="cutNo">1</span></div>
+      <div class="cutmeta">パネル <b id="pnlNo">1 / 1</b> · 全 <span id="cutCount">1</span> カット<br>開始 <b id="cutStart">00:00+00</b> · カット尺 <b id="cutDur">3+0</b></div>
+    </div>
+    <div class="fld">
+      <div class="lab">パネルの尺 <small id="durFrames">72コマ</small></div>
+      <div class="dur"><input id="inSec" type="number" min="0" inputmode="numeric" aria-label="秒"><span>秒</span><span class="plus">+</span><input id="inFr" type="number" min="0" max="23" inputmode="numeric" aria-label="コマ"><span>コマ</span></div>
+    </div>
+    <div class="fld">
+      <label for="inAction">アクションメモ <small>動き・カメラ・効果音</small></label>
+      <textarea id="inAction" rows="4" placeholder="例:ミナ、振り返る。カメラ ゆっくりT.U"></textarea>
+    </div>
+    <div class="fld">
+      <label for="inDialogue">台詞</label>
+      <textarea id="inDialogue" rows="4" placeholder="例:ミナ「……今日だ。」"></textarea>
+    </div>
+    <div class="acts-lab">パネル</div>
+    <div class="acts">
+      <button class="btn" id="nBefore" type="button">＋ 前に追加</button>
+      <button class="btn" id="nAfter" type="button">＋ 後に追加</button>
+      <button class="btn" id="nLeft" type="button">← 前へ移動</button>
+      <button class="btn" id="nRight" type="button">後へ移動 →</button>
+      <button class="btn" id="nDup" type="button">複製</button>
+      <button class="btn danger" id="nDel" type="button">削除</button>
+    </div>
+    <div class="acts-lab">カット</div>
+    <div class="acts">
+      <button class="btn" id="cBefore" type="button">＋ 前に追加</button>
+      <button class="btn" id="cAfter" type="button">＋ 後に追加</button>
+      <button class="btn" id="cLeft" type="button">← 前へ移動</button>
+      <button class="btn" id="cRight" type="button">後へ移動 →</button>
+      <button class="btn" id="cSplit" type="button" title="選んでいるパネルから後ろを新しいカットにする">ここで分割</button>
+      <button class="btn" id="cMerge" type="button" title="このカットのパネルを前のカットの後ろにつなげる">前のカットと結合</button>
+      <button class="btn danger" id="cDel" type="button">カットを削除</button>
+    </div>
+  </aside>
+</div>
+
+<input type="file" id="fileOpen" accept=".zip,application/zip" hidden>
+<input type="file" id="fileImg" accept="image/*" hidden>
+<input type="file" id="fileAudio" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.flac,.opus" multiple hidden>
+<dialog id="dlg"></dialog>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+'use strict';
+const APP_NAME = 'kontemino', APP_VERSION = '0.4.2';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const FPS = 24, W = 1920, H = 1080;
+const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
+const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
+const $ = (s, r = document) => r.querySelector(s);
+const pad2 = n => String(n).padStart(2, '0');
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmtTC(f){ f = Math.max(0, Math.round(f)); const s = Math.floor(f / FPS); return `${pad2(Math.floor(s / 60))}:${pad2(s % 60)}+${pad2(f % FPS)}`; }
+function fmtSK(f){ return `${Math.floor(f / FPS)}+${f % FPS}`; }
+const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const nextFrame = () => new Promise(r => setTimeout(r, 0));
+function canvasBlob(cv, type = 'image/png', q){ return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('toBlob')), type, q)); }
+
+const PALETTE = [['#1b1f24','黒'],['#5c636b','グレー'],['#c4c9cf','薄いグレー'],['#d6453d','赤'],['#e8892f','オレンジ'],['#3d9a50','緑'],['#3f8fd8','水色'],['#2b4fb8','青']];
+const TOOLRANGE = { pen: [1, 40], fill: [4, 300], eraser: [4, 300] };
+
+/* ---------- state ----------
+   project.cuts: [{id, panels:[{id, frames, action, dialogue}]}]   a cut holds one or more panels (drawings); its length is the sum of its panels
+   art (per panel id): {line:[stroke], fill:[stroke], bg: Blob|null}
+   stroke: {c:'#rrggbb', p: Float32Array [x, y, radius, ...]} in frame pixels (1920x1080; may extend beyond)
+   Strokes and arrays are never mutated after creation, so states can be shared by undo and duplicated panels. */
+let project = null;
+const art = new Map();
+const dirtyArt = new Set();
+const thumbs = new Map();   // panelId -> {st, url}
+let selPid = null, playhead = 0, pps = 64, playing = false, unsavedFile = false;
+const SNAP = 6;              // timeline drags snap panel lengths to 6-frame steps (Japanese storyboard convention)
+const emptyArt = () => ({ line: [], fill: [], bg: null });
+const blankPanel = (frames = 72) => ({ id: uid(), frames, action: '', dialogue: '' });
+const blankCut = () => ({ id: uid(), panels: [blankPanel()] });
+const blankAudio = () => ({ tracks: [{ mute: false, clips: [] }, { mute: false, clips: [] }], assets: [] });
+function blankProject(){
+  return { app: 'konte-desk', version: 3, title: '', fps: FPS, width: W, height: H,
+    overlay: { cut: true, tc: true, dialogue: true, action: true },
+    cuts: [blankCut()], audio: blankAudio() };
+}
+/* Audio: project.audio.tracks[t].clips = [{id, asset, start, offset, length, gain}] in frames (24fps).
+   start = position on the timeline, offset = frames trimmed from the head of the source, length = frames used.
+   Sound files live in `assets` (id -> {id, name, type, ext, blob, buf, peaks, dur}); project.audio.assets keeps their names for saving. */
+const assets = new Map();
+const storedAudio = new Set();
+let selClip = null;
+const allClips = () => project.audio.tracks.flatMap((t, ti) => t.clips.map(c => ({ c, t, ti })));
+function audioEnd(){ let e = 0; for (const { c } of allClips()) e = Math.max(e, c.start + c.length); return e; }
+function referencedAssets(){ return new Set(allClips().map(x => x.c.asset)); }
+const artOf = id => art.get(id) || emptyArt();
+const cutFrames = c => c.panels.reduce((a, p) => a + p.frames, 0);
+function totalFrames(){ return project.cuts.reduce((a, c) => a + cutFrames(c), 0); }
+function flat(){ const out = []; let s = 0; project.cuts.forEach((c, ci) => c.panels.forEach((p, pi) => { out.push({ c, ci, p, pi, start: s }); s += p.frames; })); return out; }
+function loc(pid){ for (let ci = 0; ci < project.cuts.length; ci++){ const c = project.cuts[ci], pi = c.panels.findIndex(p => p.id === pid); if (pi >= 0) return { c, ci, p: c.panels[pi], pi }; } return null; }
+const hasPanel = pid => !!loc(pid);
+const curPanel = () => { const L = loc(selPid); return L && L.p; };
+function panelStart(pid){ for (const e of flat()) if (e.p.id === pid) return e.start; return 0; }
+function cutStartF(ci){ let s = 0; for (let i = 0; i < ci; i++) s += cutFrames(project.cuts[i]); return s; }
+function at(f){ const fl = flat(); for (const e of fl) if (f < e.start + e.p.frames) return e; return fl[fl.length - 1]; }
+function allPanels(){ return project.cuts.flatMap(c => c.panels); }
+
+/* ---------- tool settings (kept per device) ---------- */
+const toolCfg = { pen: { size: 5, color: '#1b1f24' }, fill: { size: 48, color: '#c4c9cf' }, eraser: { size: 24 } };
+try {
+  const s = JSON.parse(localStorage.getItem('konte.tools') || 'null');
+  if (s) for (const k of Object.keys(toolCfg)){
+    const v = s[k] || {}; const [mn, mx] = TOOLRANGE[k];
+    if (typeof v.size === 'number' && isFinite(v.size)) toolCfg[k].size = clamp(v.size, mn, mx);
+    if (k !== 'eraser' && PALETTE.some(p => p[0] === v.color)) toolCfg[k].color = v.color;
+  }
+} catch {}
+function saveToolCfg(){ try { localStorage.setItem('konte.tools', JSON.stringify(toolCfg)); } catch {} }
+
+/* ---------- storage on this device (IndexedDB) ---------- */
+const DB = {
+  db: null,
+  open(){ if (this.db) return Promise.resolve(this.db); return new Promise((res, rej) => { const r = indexedDB.open('konte-desk', 3); r.onupgradeneeded = () => { const d = r.result; for (const n of ['meta', 'images', 'vectors', 'audio']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }; r.onsuccess = () => { this.db = r.result; res(this.db); }; r.onerror = () => rej(r.error); }); },
+  async run(store, mode, fn){ const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction(store, mode); const s = t.objectStore(store); let out; const r = fn(s); if (r) r.onsuccess = () => { out = r.result; }; t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); },
+  get(st, k){ return this.run(st, 'readonly', s => s.get(k)); },
+  put(st, k, v){ return this.run(st, 'readwrite', s => s.put(v, k)); },
+  del(st, k){ return this.run(st, 'readwrite', s => s.delete(k)); },
+  keys(st){ return this.run(st, 'readonly', s => s.getAllKeys()); },
+  clear(st){ return this.run(st, 'readwrite', s => s.clear()); }
+};
+let dbOk = true, saving = false, saveAgain = false, saveTimer = null;
+function changed(){ unsavedFile = true; renderStatus(); clearTimeout(saveTimer); saveTimer = setTimeout(persist, 700); }
+const plainLayer = arr => arr.map(s => s.g ? { c: s.c, p: s.p, g: s.g } : { c: s.c, p: s.p });
+async function persist(){
+  if (!dbOk) return;
+  if (saving){ saveAgain = true; return; }
+  saving = true; renderStatus();
+  try {
+    const ids = [...dirtyArt]; dirtyArt.clear();
+    for (const id of ids){
+      const st = art.get(id);
+      if (!st || !hasPanel(id)){ await DB.del('vectors', id); await DB.del('images', id); continue; }
+      await DB.put('vectors', id, { line: plainLayer(st.line), fill: plainLayer(st.fill) });
+      if (st.bg) await DB.put('images', id, st.bg); else await DB.del('images', id);
+    }
+    const ref = referencedAssets();
+    for (const id of ref){ const a = assets.get(id); if (a && !storedAudio.has(id)){ await DB.put('audio', id, a.blob); storedAudio.add(id); } }
+    for (const id of [...storedAudio]) if (!ref.has(id)){ await DB.del('audio', id); storedAudio.delete(id); }
+    project.audio.assets = assetMeta();
+    await DB.put('meta', 'project', JSON.stringify(project));
+    await DB.put('meta', 'unsavedFile', unsavedFile);
+  } catch (e) {
+    dbOk = false; toast('この端末への自動保存ができません。作業内容は「保存」でファイルに残してください。', { ms: 7000 });
+  }
+  saving = false; renderStatus();
+  if (saveAgain){ saveAgain = false; persist(); }
+}
+function renderStatus(){
+  $('#saveState').textContent = !dbOk ? '自動保存なし' : saving ? '保存中…' : 'この端末に保存済み';
+  $('#fileBadge').style.visibility = unsavedFile ? '' : 'hidden';
+}
+
+/* ---------- stroke geometry & rendering ---------- */
+function strokeBB(s){
+  if (s.bb) return s.bb;
+  const p = s.p; let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (let i = 0; i < p.length; i += 3){ const r = p[i + 2]; if (p[i] - r < a) a = p[i] - r; if (p[i + 1] - r < b) b = p[i + 1] - r; if (p[i] + r > c) c = p[i] + r; if (p[i + 1] + r > d) d = p[i + 1] + r; }
+  return (s.bb = [a, b, c, d]);
+}
+// Segment k of a stroke: starts at p0 (k=0) or the midpoint of k-1,k; ends at the midpoint of k,k+1 (curving through point k) or at the last point.
+function segTo(ctx, p, k, last, move){
+  const x = i => p[3 * i], y = i => p[3 * i + 1];
+  if (move){ if (k === 0) ctx.moveTo(x(0), y(0)); else ctx.moveTo((x(k - 1) + x(k)) / 2, (y(k - 1) + y(k)) / 2); }
+  if (last) ctx.lineTo(x(k), y(k));
+  else if (k === 0) ctx.lineTo((x(0) + x(1)) / 2, (y(0) + y(1)) / 2);
+  else ctx.quadraticCurveTo(x(k), y(k), (x(k) + x(k + 1)) / 2, (y(k) + y(k + 1)) / 2);
+}
+/* A stroke is drawn as one filled outline: the centre line is lightly smoothed, interpolated with a
+   Catmull-Rom spline, offset left/right by each point's radius, and closed with round caps.
+   Sharp corners split the outline so they get a round join instead of a spike. Cached per stroke (strokes never change). */
+function strokePath(s){
+  if (s.path) return s.path;
+  const p = s.p, n = p.length / 3, path = new Path2D();
+  if (n === 1){ path.arc(p[0], p[1], Math.max(.3, p[2]), 0, Math.PI * 2); return (s.path = path); }
+  // light 1-2-1 smoothing of interior points
+  const X = new Float64Array(n), Y = new Float64Array(n), Rr = new Float64Array(n);
+  for (let i = 0; i < n; i++){ X[i] = p[3 * i]; Y[i] = p[3 * i + 1]; Rr[i] = p[3 * i + 2]; }
+  if (n > 2){ const x0 = X.slice(), y0 = Y.slice(); for (let i = 1; i < n - 1; i++){ X[i] = (x0[i - 1] + 2 * x0[i] + x0[i + 1]) / 4; Y[i] = (y0[i - 1] + 2 * y0[i] + y0[i + 1]) / 4; } }
+  const D = [];
+  const at = i => Math.max(0, Math.min(n - 1, i));
+  for (let i = 0; i < n - 1; i++){
+    const ia = at(i - 1), ib = i, ic = i + 1, id = at(i + 2);
+    const len = Math.hypot(X[ic] - X[ib], Y[ic] - Y[ib]); const k = Math.max(1, Math.min(24, Math.ceil(len / 1.5)));
+    for (let j = 0; j < k; j++){
+      const t = j / k, t2 = t * t, t3 = t2 * t;
+      const cr = (A, B, C, Dd) => .5 * (2 * B + (C - A) * t + (2 * A - 5 * B + 4 * C - Dd) * t2 + (3 * B - A - 3 * C + Dd) * t3);
+      D.push(cr(X[ia], X[ib], X[ic], X[id]), cr(Y[ia], Y[ib], Y[ic], Y[id]), Rr[ib] + (Rr[ic] - Rr[ib]) * t);
+    }
+  }
+  D.push(X[n - 1], Y[n - 1], Rr[n - 1]);
+  // drop zero-length steps
+  const Q = [D[0], D[1], D[2]];
+  for (let i = 3; i < D.length; i += 3){ const L = Q.length; if (Math.hypot(D[i] - Q[L - 3], D[i + 1] - Q[L - 2]) > 1e-3) Q.push(D[i], D[i + 1], D[i + 2]); else Q[L - 1] = Math.max(Q[L - 1], D[i + 2]); }
+  const m = Q.length / 3;
+  if (m === 1){ path.arc(Q[0], Q[1], Math.max(.3, Q[2]), 0, Math.PI * 2); return (s.path = path); }
+  let start = 0;
+  for (let i = 1; i < m - 1; i++){
+    const ax = Q[3 * i] - Q[3 * i - 3], ay = Q[3 * i + 1] - Q[3 * i - 2], bx = Q[3 * i + 3] - Q[3 * i], by = Q[3 * i + 4] - Q[3 * i + 1];
+    const turn = Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
+    if (turn > 1.2){ outlinePiece(path, Q, start, i); start = i; }
+  }
+  outlinePiece(path, Q, start, m - 1);
+  return (s.path = path);
+}
+function outlinePiece(path, Q, a, b){
+  if (b <= a){ path.moveTo(Q[3 * a] + Q[3 * a + 2], Q[3 * a + 1]); path.arc(Q[3 * a], Q[3 * a + 1], Math.max(.3, Q[3 * a + 2]), 0, Math.PI * 2); return; }
+  const N = [];
+  for (let i = a; i <= b; i++){
+    const i0 = Math.max(a, i - 1), i1 = Math.min(b, i + 1);
+    let tx = Q[3 * i1] - Q[3 * i0], ty = Q[3 * i1 + 1] - Q[3 * i0 + 1]; const L = Math.hypot(tx, ty) || 1; tx /= L; ty /= L;
+    N.push(-ty, tx);
+  }
+  const r = i => Math.max(.15, Q[3 * i + 2]);
+  path.moveTo(Q[3 * a] + N[0] * r(a), Q[3 * a + 1] + N[1] * r(a));
+  for (let i = a + 1; i <= b; i++){ const k = 2 * (i - a); path.lineTo(Q[3 * i] + N[k] * r(i), Q[3 * i + 1] + N[k + 1] * r(i)); }
+  const kb = 2 * (b - a), angB = Math.atan2(N[kb + 1], N[kb]);
+  path.arc(Q[3 * b], Q[3 * b + 1], r(b), angB, angB - Math.PI, true);
+  for (let i = b - 1; i >= a; i--){ const k = 2 * (i - a); path.lineTo(Q[3 * i] - N[k] * r(i), Q[3 * i + 1] - N[k + 1] * r(i)); }
+  const angA = Math.atan2(N[1], N[0]);
+  path.arc(Q[3 * a], Q[3 * a + 1], r(a), angA + Math.PI, angA, true);
+  path.closePath();
+}
+function drawStrokeTo(ctx, s){ ctx.fillStyle = s.c; ctx.fill(strokePath(s)); }
+function drawSegLive(ctx, p, k, last, color, erase){
+  ctx.save(); ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+  ctx.strokeStyle = ctx.fillStyle = erase ? '#000' : color; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.lineWidth = Math.max(.1, 2 * p[3 * k + 2]); ctx.beginPath(); segTo(ctx, p, k, last, true); ctx.stroke(); ctx.restore();
+}
+function drawDotLive(ctx, x, y, r, color, erase){
+  ctx.save(); ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over'; ctx.fillStyle = erase ? '#000' : color;
+  ctx.beginPath(); ctx.arc(x, y, Math.max(.3, r), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+
+/* Partial eraser: each stroke is treated as a chain of discs; every eraser disc is subtracted
+   geometrically and the remains are re-chained, so the line itself is cut (and still moves cleanly with the lasso). */
+function eraseState(st, pts, R){
+  const E = []; const sp = Math.max(.5, R / 3);
+  E.push(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++){
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / sp);
+    for (let k = 1; k <= n; k++) E.push(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n);
+  }
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (let j = 0; j < E.length; j += 2){ a = Math.min(a, E[j]); c = Math.max(c, E[j]); b = Math.min(b, E[j + 1]); d = Math.max(d, E[j + 1]); }
+  const ebb = [a - R, b - R, c + R, d + R];
+  let changedAny = false; const out = { ...st };
+  for (const layer of ['fill', 'line']){
+    let arr = null;
+    st[layer].forEach((s, i) => {
+      const r = eraseStroke(s, E, ebb, R);
+      if (r && layer === 'fill'){ const fam = s.g || Math.random().toString(36).slice(2, 9); for (const ns of r) ns.g = fam; }
+      if (r === null){ if (arr) arr.push(s); }
+      else { if (!arr) arr = st[layer].slice(0, i); for (const ns of r) arr.push(ns); changedAny = true; }
+    });
+    if (arr) out[layer] = arr;
+  }
+  return changedAny ? out : null;
+}
+// Distance from (x,y) to the eraser path (sampled every R/3), early-out once below `stop`.
+function eraserDist(x, y, E, stop){
+  let best = Infinity;
+  for (let j = 0; j < E.length; j += 2){
+    const dx = x - E[j], dy = y - E[j + 1]; if (Math.abs(dx) > best || Math.abs(dy) > best) continue;
+    const d = Math.hypot(dx, dy); if (d < best){ best = d; if (best < stop) return best; }
+  }
+  return best;
+}
+function runToStroke(c, pts){ const f = new Float32Array(pts.length * 3); pts.forEach((q, i) => { f[3 * i] = q.x; f[3 * i + 1] = q.y; f[3 * i + 2] = q.r; }); return { c, p: f }; }
+// Keep original points plus the first/last sample of a run; interpolated samples in between lie on the original line.
+function trimRun(run){ return run.filter((q, i) => q.o || i === 0 || i === run.length - 1); }
+/* Thin strokes are cut where the eraser covers them (the cut end's round cap then meets the eraser edge).
+   Thick strokes are rebuilt near the eraser from thin parallel strands, so the eraser can trim edges or cut slits accurately. */
+function eraseStroke(s, E, ebb, R){
+  const bb = strokeBB(s);
+  if (bb[0] > ebb[2] || bb[2] < ebb[0] || bb[1] > ebb[3] || bb[3] < ebb[1]) return null;
+  const p = s.p, n = p.length / 3; let hmax = 0; for (let i = 2; i < p.length; i += 3) hmax = Math.max(hmax, p[i]);
+  const thick = hmax > 5, g = thick ? clamp(hmax / 20, 1.2, 3) : 0;
+  const S = [];
+  for (let i = 0; i < n; i++){
+    const x = p[3 * i], y = p[3 * i + 1], r = p[3 * i + 2];
+    S.push({ x, y, r, o: true });
+    if (i < n - 1){
+      const x2 = p[3 * i + 3], y2 = p[3 * i + 4], r2 = p[3 * i + 5], m = Math.max(r, r2);
+      if (Math.max(x, x2) + m >= ebb[0] && Math.min(x, x2) - m <= ebb[2] && Math.max(y, y2) + m >= ebb[1] && Math.min(y, y2) - m <= ebb[3]){
+        const step = thick ? g : clamp(m * .5, .5, 1.5); const k = Math.ceil(Math.hypot(x2 - x, y2 - y) / step);
+        for (let j = 1; j < k; j++){ const t = j / k; S.push({ x: x + (x2 - x) * t, y: y + (y2 - y) * t, r: r + (r2 - r) * t, o: false }); }
+      }
+    }
+  }
+  const m = S.length; let any = false;
+  for (let i = 0; i < m; i++){
+    const q = S[i];
+    if (q.x + q.r + R < ebb[0] - R || q.x - q.r - R > ebb[2] + R || q.y + q.r + R < ebb[1] - R || q.y - q.r - R > ebb[3] + R){ q.hit = false; continue; }
+    q.hit = eraserDist(q.x, q.y, E, q.r + R) < q.r + R;
+    if (q.hit) any = true;
+  }
+  if (!any) return null;
+  const out = [];
+  if (!thick){
+    let run = [];
+    for (const q of S){ if (q.hit){ if (run.length) out.push(runToStroke(s.c, trimRun(run))); run = []; } else run.push(q); }
+    if (run.length) out.push(runToStroke(s.c, trimRun(run)));
+    return out;
+  }
+  for (let i = 0; i < m; i++){
+    const A = S[Math.max(0, i - 1)], B = S[Math.min(m - 1, i + 1)];
+    let tx = B.x - A.x, ty = B.y - A.y; const tl = Math.hypot(tx, ty); if (tl > 1e-6){ tx /= tl; ty /= tl; } else { tx = 1; ty = 0; }
+    S[i].tx = tx; S[i].ty = ty;
+  }
+  let k = 0;
+  while (k < m){
+    let j = k;
+    if (!S[k].hit){ while (j < m && !S[j].hit) j++; out.push(runToStroke(s.c, trimRun(S.slice(k, j)))); k = j; continue; }
+    while (j < m && S[j].hit) j++;
+    railZone(s.c, S, Math.max(0, k - 1), Math.min(m - 1, j), k === 0, j === m, g, E, R, out);
+    k = j;
+  }
+  return out;
+}
+function railZone(color, S, a, b, capStart, capEnd, g, E, R, out){
+  const seq = [];
+  const cap = (q, dir) => { const pts = []; for (let t = q.r - g * .5; t > g * .25; t -= g) pts.push({ x: q.x + dir * q.tx * t, y: q.y + dir * q.ty * t, h: Math.sqrt(Math.max(0, q.r * q.r - t * t)), nx: -q.ty, ny: q.tx }); return pts; };
+  if (capStart) seq.push(...cap(S[a], -1));
+  for (let i = a; i <= b; i++){ const q = S[i]; seq.push({ x: q.x, y: q.y, h: q.r, nx: -q.ty, ny: q.tx }); }
+  if (capEnd) seq.push(...cap(S[b], 1).reverse());
+  let hmax = 0; for (const c of seq) hmax = Math.max(hmax, c.h);
+  const rho = g * .75, M = Math.max(1, Math.ceil((hmax - rho) / g));
+  const gone = (x, y, r) => r < .2 || eraserDist(x, y, E, R + r) < R + r;
+  // Find where the strand crosses the eraser edge between a kept point A and an erased point B.
+  const edge = (A, B) => { let lo = 0, hi = 1; for (let it = 0; it < 7; it++){ const t = (lo + hi) / 2; if (gone(A.x + (B.x - A.x) * t, A.y + (B.y - A.y) * t, A.r)) hi = t; else lo = t; } return { x: A.x + (B.x - A.x) * lo, y: A.y + (B.y - A.y) * lo, r: A.r }; };
+  for (let mi = -M; mi <= M; mi++){
+    let run = [], prev = null;
+    const flush = () => { if (run.length) out.push(runToStroke(color, simplifyRun(run))); run = []; };
+    for (const c of seq){
+      let x, y, r;
+      if (c.h <= rho){ if (mi !== 0){ flush(); prev = null; continue; } x = c.x; y = c.y; r = c.h; }
+      else { const o = mi / M * (c.h - rho); x = c.x + c.nx * o; y = c.y + c.ny * o; r = rho; }
+      const cur = { x, y, r, gone: gone(x, y, r) };
+      if (cur.gone){ if (prev && !prev.gone) run.push(edge(prev, cur)); flush(); }
+      else { if (prev && prev.gone && !run.length) run.push(edge(cur, prev)); run.push({ x, y, r }); }
+      prev = cur;
+    }
+    flush();
+  }
+}
+// Drop points that lie on a straight line between their neighbours (strands are mostly straight).
+function simplifyRun(pts, tol = .25){
+  if (pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length){
+    const [i, j] = stack.pop(); const A = pts[i], B = pts[j]; const dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1e-9;
+    let best = -1, bi = -1;
+    for (let k = i + 1; k < j; k++){ const d = Math.abs((pts[k].x - A.x) * dy - (pts[k].y - A.y) * dx) / L + Math.abs(pts[k].r - A.r - (B.r - A.r) * (k - i) / (j - i)); if (d > best){ best = d; bi = k; } }
+    if (best > tol){ keep[bi] = 1; stack.push([i, bi], [bi, j]); }
+  }
+  return pts.filter((_, k) => keep[k]);
+}
+function transformStroke(s, b0, b1, scaleWidth){
+  const f = b1.w / b0.w, da = b1.a - b0.a, co = Math.cos(da) * f, si = Math.sin(da) * f, p = s.p, q = new Float32Array(p.length);
+  for (let i = 0; i < p.length; i += 3){
+    const dx = p[i] - b0.cx, dy = p[i + 1] - b0.cy;
+    q[i] = b1.cx + co * dx - si * dy; q[i + 1] = b1.cy + si * dx + co * dy; q[i + 2] = scaleWidth ? p[i + 2] * f : p[i + 2];
+  }
+  return s.g ? { c: s.c, p: q, g: s.g } : { c: s.c, p: q };
+}
+function pointInPoly(x, y, poly){
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++){
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/* ---------- background images (下絵, raster) ---------- */
+const bgBmp = new WeakMap(), bgUrl = new WeakMap();
+async function bgBitmap(blob){ if (!blob) return null; let b = bgBmp.get(blob); if (!b){ b = await createImageBitmap(blob); bgBmp.set(blob, b); } return b; }
+async function ensureBgAll(){ for (const c of project.cuts){ const st = art.get(c.id); if (st && st.bg) try { await bgBitmap(st.bg); } catch {} } }
+function urlFor(blob){ let u = bgUrl.get(blob); if (!u){ u = URL.createObjectURL(blob); bgUrl.set(blob, u); } return u; }
+
+// Draw a cut's art into ctx, with the frame's (0,0)-(W,H) mapped to the current transform scaled by `scale`.
+function renderArtTo(ctx, st, scale){
+  ctx.save(); ctx.scale(scale, scale);
+  if (st.bg){ const b = bgBmp.get(st.bg); if (b) ctx.drawImage(b, 0, 0, W, H); }
+  for (const s of st.fill) drawStrokeTo(ctx, s);
+  for (const s of st.line) drawStrokeTo(ctx, s);
+  ctx.restore();
+}
+const artCv = Object.assign(document.createElement('canvas'), { width: W, height: H });
+let artCacheSt = null;
+function artFor(cut){
+  const st = artOf(cut.id);
+  if (artCacheSt !== st){ const c = artCv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); renderArtTo(c, st, 1); artCacheSt = st; }
+  return artCv;
+}
+
+/* ---------- thumbnails ---------- */
+const thumbCv = Object.assign(document.createElement('canvas'), { width: 256, height: 144 });
+const thumbTimers = new Map();
+function scheduleThumb(id){ clearTimeout(thumbTimers.get(id)); thumbTimers.set(id, setTimeout(() => { thumbTimers.delete(id); refreshThumb(id); }, 450)); }
+async function ensureThumb(id){
+  const st = artOf(id); const t = thumbs.get(id);
+  if (t && t.st === st) return t.url;
+  if (st.bg) try { await bgBitmap(st.bg); } catch {}
+  if (artOf(id) !== st) return null;
+  const c = thumbCv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 144); renderArtTo(c, st, 256 / W);
+  const tb = await canvasBlob(thumbCv, 'image/jpeg', .82);
+  const old = thumbs.get(id); if (old) URL.revokeObjectURL(old.url);
+  const url = URL.createObjectURL(tb); thumbs.set(id, { st, url }); return url;
+}
+async function refreshThumb(id){
+  const url = await ensureThumb(id);
+  const box = $(`.pnl[data-id="${id}"] .blk-th`); if (!box || !url) return;
+  box.innerHTML = `<img alt="" src="${url}">`;
+}
+
+/* ---------- editor ---------- */
+const stage = $('#stage'), paper = $('#paper'), cvFill = $('#cvFill'), cvLine = $('#cvLine'), cvLive = $('#cvLive'), ov = $('#ov'), bgImg = $('#bgImg');
+let resK = .5;
+const Ed = {
+  id: null, hist: [], fut: [], sel: null, tool: 'pen', penOnly: false,
+  st(){ return artOf(this.id); },
+  load(id){
+    if (act) cancelAct();
+    this.id = id; this.hist = []; this.fut = []; this.sel = null;
+    renderLayers(); updateBg(); drawOverlay(); renderUndo(); renderSelUI();
+  },
+  apply(ns, opt = {}){
+    const cur = this.st(); this.hist.push(cur); if (this.hist.length > 200) this.hist.shift(); this.fut = [];
+    this.setSt(ns, opt);
+  },
+  setSt(ns, opt = {}){
+    const prev = this.st(); art.set(this.id, ns);
+    dirtyArt.add(this.id); changed(); scheduleThumb(this.id);
+    if (!opt.noRender) renderLayers();
+    if (prev.bg !== ns.bg) updateBg();
+    renderUndo(); renderSelUI(); drawOverlay();
+  },
+  undo(){ if (act || !this.hist.length) return; this.sel = null; this.fut.push(this.st()); this.setSt(this.hist.pop()); },
+  redo(){ if (act || !this.fut.length) return; this.sel = null; this.hist.push(this.st()); this.setSt(this.fut.pop()); }
+};
+function renderUndo(){ $('#tUndo').disabled = !Ed.hist.length; $('#tRedo').disabled = !Ed.fut.length; }
+function updateBg(){ const st = Ed.st(); if (st.bg){ bgImg.src = urlFor(st.bg); bgImg.hidden = false; } else { bgImg.hidden = true; bgImg.removeAttribute('src'); } }
+
+function setCanvasRes(cv){ const w = Math.round(W * resK), h = Math.round(H * resK); if (cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; } }
+function layerCtx(cv){ const c = cv.getContext('2d'); c.setTransform(resK, 0, 0, resK, 0, 0); c.globalCompositeOperation = 'source-over'; return c; }
+function clearCv(cv){ const c = cv.getContext('2d'); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.restore(); }
+function renderInto(fcv, lcv, st, hidden){
+  setCanvasRes(fcv); setCanvasRes(lcv); clearCv(fcv); clearCv(lcv);
+  const f = layerCtx(fcv), l = layerCtx(lcv);
+  for (const s of st.fill) if (!hidden || !hidden.has(s)) drawStrokeTo(f, s);
+  for (const s of st.line) if (!hidden || !hidden.has(s)) drawStrokeTo(l, s);
+}
+function renderLayers(){ renderInto(cvFill, cvLine, Ed.st()); }
+
+/* ---------- view: zoom / pan of the paper ---------- */
+const view = { s: 1, tx: 0, ty: 0, bx: 0, by: 0, fw: 0, fh: 0 };
+const dpr = () => window.devicePixelRatio || 1;
+function layoutPaper(){
+  const r = stage.getBoundingClientRect(); const m = r.width < 500 ? 10 : 22;
+  const fw = Math.max(50, Math.min(r.width - 2 * m, (r.height - 2 * m) * 16 / 9)); const fh = fw * 9 / 16;
+  Object.assign(view, { fw, fh, bx: (r.width - fw) / 2, by: (r.height - fh) / 2 });
+  paper.style.width = fw + 'px'; paper.style.height = fh + 'px';
+  ov.width = Math.max(1, Math.round(r.width * dpr())); ov.height = Math.max(1, Math.round(r.height * dpr()));
+  applyView();
+}
+function applyView(){ paper.style.transform = `translate(${view.bx + view.tx}px,${view.by + view.ty}px) scale(${view.s})`; drawOverlay(); scheduleRes(); }
+function zoomAt(px, py, ns){ ns = clamp(ns, .4, 8); const X = (px - (view.bx + view.tx)) / view.s, Y = (py - (view.by + view.ty)) / view.s; view.tx = px - view.bx - X * ns; view.ty = py - view.by - Y * ns; view.s = ns; applyView(); }
+function fitView(){ view.s = 1; view.tx = 0; view.ty = 0; applyView(); }
+let resTimer = 0;
+function wantedRes(){ return clamp(view.fw * view.s * dpr() / W, .25, 1.5); }
+function scheduleRes(){
+  clearTimeout(resTimer);
+  resTimer = setTimeout(() => { if (act){ scheduleRes(); return; } const t = wantedRes(); if (Math.abs(t - resK) / resK > .08){ resK = t; renderLayers(); } }, 140);
+}
+new ResizeObserver(layoutPaper).observe(stage);
+function paperMap(){ const pr = cvLine.getBoundingClientRect(), sr = stage.getBoundingClientRect(); return { ox: pr.left - sr.left, oy: pr.top - sr.top, sc: pr.width / W }; }
+function toFrame(cx, cy){ const r = cvLine.getBoundingClientRect(); return [(cx - r.left) * W / r.width, (cy - r.top) * H / r.height]; }
+function stageXY(x, y){ const r = stage.getBoundingClientRect(); return [x - r.left, y - r.top]; }
+
+/* ---------- selection box ---------- */
+function selBoxFrom(strokes){
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (const s of strokes){ const bb = strokeBB(s); a = Math.min(a, bb[0]); b = Math.min(b, bb[1]); c = Math.max(c, bb[2]); d = Math.max(d, bb[3]); }
+  const pad = 6; return { cx: (a + c) / 2, cy: (b + d) / 2, w: Math.max(12, c - a + 2 * pad), h: Math.max(12, d - b + 2 * pad), a: 0 };
+}
+function boxCorners(b){
+  const co = Math.cos(b.a), si = Math.sin(b.a);
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => { const x = sx * b.w / 2, y = sy * b.h / 2; return [b.cx + co * x - si * y, b.cy + si * x + co * y]; });
+}
+function rotHandle(b, m){
+  const co = Math.cos(b.a), si = Math.sin(b.a);
+  const tx = b.cx + si * b.h / 2, ty = b.cy - co * b.h / 2;   // top-centre in frame coords
+  const sx = m.ox + tx * m.sc, sy = m.oy + ty * m.sc;
+  return { ax: sx, ay: sy, x: sx + si * 30, y: sy - co * 30 };
+}
+const curBox = () => (act && (act.type === 'xform' || act.type === 'selpinch')) ? act.box1 : Ed.sel && Ed.sel.box;
+function hitSel(sx, sy, touch){
+  const b = Ed.sel && Ed.sel.box; if (!b) return null;
+  const m = paperMap(), rad = touch ? 26 : 13;
+  const rh = rotHandle(b, m); if (Math.hypot(sx - rh.x, sy - rh.y) <= rad) return { kind: 'rot' };
+  const cs = boxCorners(b);
+  for (let i = 0; i < 4; i++){ if (Math.hypot(sx - (m.ox + cs[i][0] * m.sc), sy - (m.oy + cs[i][1] * m.sc)) <= rad) return { kind: 'scale', i }; }
+  const fx = (sx - m.ox) / m.sc - b.cx, fy = (sy - m.oy) / m.sc - b.cy, co = Math.cos(-b.a), si = Math.sin(-b.a);
+  const lx = co * fx - si * fy, ly = si * fx + co * fy, pad = (touch ? 14 : 4) / m.sc;
+  if (Math.abs(lx) <= b.w / 2 + pad && Math.abs(ly) <= b.h / 2 + pad) return { kind: 'move' };
+  return null;
+}
+function renderSelUI(){
+  const n = Ed.sel ? Ed.sel.set.size : 0;
+  $('#selBar').hidden = !n; $('#selCount').textContent = `${n}本を選択中`;
+}
+function clearSel(){ if (!Ed.sel) return; Ed.sel = null; renderSelUI(); drawOverlay(); }
+function deleteSel(){
+  if (!Ed.sel || act) return; const set = Ed.sel.set, st = Ed.st();
+  Ed.sel = null; Ed.apply({ ...st, line: st.line.filter(s => !set.has(s)), fill: st.fill.filter(s => !set.has(s)) });
+}
+
+/* ---------- overlay: lasso, selection, brush cursor ---------- */
+let hover = null, ovRaf = 0;
+function drawOverlay(){ if (ovRaf) return; ovRaf = requestAnimationFrame(() => { ovRaf = 0; paintOverlay(); }); }
+function paintOverlay(){
+  const c = ov.getContext('2d'), k = dpr();
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, ov.width, ov.height); c.setTransform(k, 0, 0, k, 0, 0);
+  const m = paperMap(), S = (x, y) => [m.ox + x * m.sc, m.oy + y * m.sc];
+  const blue = '#2a76b8';
+  if (act && act.type === 'lasso' && act.pts.length > 1){
+    c.beginPath(); act.pts.forEach(([x, y], i) => { const [a, b] = S(x, y); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.closePath();
+    c.fillStyle = 'rgba(42,118,184,.08)'; c.fill(); c.setLineDash([5, 4]); c.lineWidth = 1.5; c.strokeStyle = blue; c.stroke(); c.setLineDash([]);
+  }
+  const box = curBox();
+  if (box){
+    const strokes = (act && act.prev) ? act.prev : [...Ed.sel.set];
+    c.strokeStyle = 'rgba(42,118,184,.85)'; c.lineWidth = 1.2; c.lineJoin = 'round';
+    for (const s of strokes){ const p = s.p; c.beginPath(); for (let i = 0; i < p.length; i += 3){ const [a, b] = S(p[i], p[i + 1]); i ? c.lineTo(a, b) : c.moveTo(a, b); } if (p.length === 3){ const [a, b] = S(p[0], p[1]); c.arc(a, b, 1.5, 0, 7); } c.stroke(); }
+    const cs = boxCorners(box).map(([x, y]) => S(x, y));
+    c.beginPath(); cs.forEach(([a, b], i) => i ? c.lineTo(a, b) : c.moveTo(a, b)); c.closePath();
+    c.setLineDash([6, 4]); c.lineWidth = 1.3; c.strokeStyle = blue; c.stroke(); c.setLineDash([]);
+    const rh = rotHandle(box, m);
+    c.beginPath(); c.moveTo(rh.ax, rh.ay); c.lineTo(rh.x, rh.y); c.stroke();
+    c.fillStyle = '#fff'; c.lineWidth = 1.6;
+    c.beginPath(); c.arc(rh.x, rh.y, 7, 0, 7); c.fill(); c.stroke();
+    for (const [a, b] of cs){ c.beginPath(); c.rect(a - 6, b - 6, 12, 12); c.fill(); c.stroke(); }
+  }
+  if (hover && !act && (Ed.tool === 'pen' || Ed.tool === 'fill' || Ed.tool === 'eraser')){
+    const r = toolCfg[Ed.tool].size / 2 * m.sc; const [a, b] = S(hover[0], hover[1]);
+    if (r > 2){ c.beginPath(); c.arc(a, b, r, 0, 7); c.lineWidth = 1; c.strokeStyle = 'rgba(255,255,255,.9)'; c.stroke(); c.beginPath(); c.arc(a, b, r, 0, 7); c.setLineDash([3, 3]); c.strokeStyle = 'rgba(20,24,30,.8)'; c.stroke(); c.setLineDash([]); }
+  }
+}
+
+/* ---------- pointer input on the paper ---------- */
+const ptrs = new Map(); let act = null, altDown = false;
+// Pencil pressure: treat 0 as "unknown" (keep the previous value, start light) and limit sudden jumps between samples.
+function penPressure(raw, prev){
+  let p = raw > 0 ? Math.min(1, raw) : (prev == null ? .12 : prev);
+  if (prev != null) p = prev + clamp(p - prev, -.12, .12);
+  return p;
+}
+function radiusFor(tool, pressure, isPen){
+  const r = toolCfg[tool].size / 2;
+  if (!isPen) return r;
+  return tool === 'pen' ? r * (.18 + .82 * pressure) : r * (.55 + .45 * pressure);
+}
+function cancelAct(){
+  if (!act) return; const t = act.type; act = null;
+  if (t === 'draw') clearCv(cvLive);
+  if (t === 'erase' || t === 'xform' || t === 'selpinch') renderLayers();
+  freeBase(); drawOverlay();
+}
+let baseF = null, baseL = null;
+function freeBase(){ for (const c of [baseF, baseL]) if (c){ c.width = 0; c.height = 0; } baseF = baseL = null; }
+function startXform(mode, extra){
+  const st = Ed.st(), items = [];
+  for (const layer of ['fill', 'line']) st[layer].forEach((s, i) => { if (Ed.sel.set.has(s)) items.push({ layer, i, s }); });
+  baseF = document.createElement('canvas'); baseL = document.createElement('canvas');
+  renderInto(baseF, baseL, st, Ed.sel.set);
+  act = Object.assign({ type: mode === 'pinch' ? 'selpinch' : 'xform', mode, box0: { ...Ed.sel.box }, box1: { ...Ed.sel.box }, items, prev: null }, extra);
+  previewXform();
+}
+let xfRaf = 0;
+function previewXform(){
+  if (xfRaf) return;
+  xfRaf = requestAnimationFrame(() => {
+    xfRaf = 0; if (!act || !act.items) return;
+    act.prev = act.items.map(it => transformStroke(it.s, act.box0, act.box1, it.layer === 'fill'));
+    for (const [cv, base, layer] of [[cvFill, baseF, 'fill'], [cvLine, baseL, 'line']]){
+      clearCv(cv); const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(base, 0, 0);
+      const l = layerCtx(cv); act.items.forEach((it, i) => { if (it.layer === layer) drawStrokeTo(l, act.prev[i]); });
+    }
+    paintOverlay();
+  });
+}
+function commitXform(){
+  const a = act; act = null; if (xfRaf){ cancelAnimationFrame(xfRaf); xfRaf = 0; }
+  const b0 = a.box0, b1 = a.box1;
+  const same = Math.abs(b0.cx - b1.cx) < .01 && Math.abs(b0.cy - b1.cy) < .01 && Math.abs(b0.w - b1.w) < .01 && Math.abs(b0.a - b1.a) < 1e-5;
+  freeBase();
+  if (same){ renderLayers(); drawOverlay(); return; }
+  const prev = a.items.map(it => transformStroke(it.s, b0, b1, it.layer === 'fill'));
+  const st = Ed.st(), ns = { ...st, line: st.line.slice(), fill: st.fill.slice() };
+  a.items.forEach((it, i) => { ns[it.layer][it.i] = prev[i]; });
+  Ed.apply(ns);
+  Ed.sel = { set: new Set(prev), box: b1 }; renderSelUI(); drawOverlay();
+}
+function xformTo(P, shift){
+  const b0 = act.box0;
+  if (act.mode === 'move') act.box1 = { ...b0, cx: b0.cx + P[0] - act.P0[0], cy: b0.cy + P[1] - act.P0[1] };
+  else if (act.mode === 'rot'){
+    let a = b0.a + Math.atan2(P[1] - b0.cy, P[0] - b0.cx) - Math.atan2(act.P0[1] - b0.cy, act.P0[0] - b0.cx);
+    if (shift){ const st = Math.PI / 12; a = Math.round(a / st) * st; }
+    act.box1 = { ...b0, a };
+  } else if (act.mode === 'scale'){
+    const cs = boxCorners(b0), C = cs[act.corner], O = cs[(act.corner + 2) % 4];
+    const vx = C[0] - O[0], vy = C[1] - O[1];
+    const f = Math.max(.02, ((P[0] - O[0]) * vx + (P[1] - O[1]) * vy) / (vx * vx + vy * vy));
+    act.box1 = { cx: O[0] + (b0.cx - O[0]) * f, cy: O[1] + (b0.cy - O[1]) * f, w: b0.w * f, h: b0.h * f, a: b0.a };
+  }
+  previewXform();
+}
+function twoTouches(){ return [...ptrs.entries()].filter(([, p]) => p.type === 'touch').slice(0, 2); }
+function startPinch(){
+  const ts = twoTouches(); const [a, b] = ts.map(([, p]) => stageXY(p.x, p.y)); const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  if (Ed.tool === 'lasso' && Ed.sel){
+    const sr = stage.getBoundingClientRect(); const h = hitSel(mid[0], mid[1], true);
+    if (h){ const A = toFrame(ts[0][1].x, ts[0][1].y), B = toFrame(ts[1][1].x, ts[1][1].y); startXform('pinch', { ids: ts.map(([id]) => id), A0: A, B0: B }); return; }
+  }
+  act = { type: 'pinch', ids: ts.map(([id]) => id), d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m0: mid, s0: view.s, tx0: view.tx, ty0: view.ty };
+}
+stage.addEventListener('pointerdown', e => {
+  if (e.target.closest('.selbar')) return;
+  if (playing) stopPlay();
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
+  try { stage.setPointerCapture(e.pointerId); } catch {}
+  const touchCount = [...ptrs.values()].filter(p => p.type === 'touch').length;
+  if (e.pointerType === 'touch' && touchCount >= 2){ cancelAct(); startPinch(); return; }
+  if (act) return;
+  hover = null;
+  const pan = e.button === 1 || (e.pointerType === 'mouse' && altDown) || (e.pointerType === 'touch' && Ed.penOnly);
+  if (pan){ e.preventDefault(); act = { type: 'pan', pid: e.pointerId, x0: e.clientX, y0: e.clientY, tx0: view.tx, ty0: view.ty }; return; }
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (!Ed.id) return;
+  e.preventDefault();
+  const P = toFrame(e.clientX, e.clientY), isPen = e.pointerType === 'pen';
+  if (Ed.tool === 'lasso'){
+    if (Ed.sel){
+      const [sx, sy] = stageXY(e.clientX, e.clientY); const h = hitSel(sx, sy, e.pointerType === 'touch');
+      if (h){ startXform(h.kind, { pid: e.pointerId, P0: P, corner: h.i }); return; }
+    }
+    Ed.sel = null; renderSelUI();
+    act = { type: 'lasso', pid: e.pointerId, pts: [P], sx: e.clientX, sy: e.clientY }; drawOverlay(); return;
+  }
+  if (Ed.sel) clearSel();
+  if (Ed.tool === 'eraser'){
+    const R = toolCfg.eraser.size / 2;
+    act = { type: 'erase', pid: e.pointerId, pts: [P], R, live: [P[0], P[1], R] };
+    for (const cv of [cvFill, cvLine]) drawDotLive(layerCtx(cv), P[0], P[1], R, '#000', true);
+    return;
+  }
+  const layer = Ed.tool === 'fill' ? 'fill' : 'line';
+  const pr0 = isPen ? penPressure(e.pressure, null) : .5;
+  // the live stroke sits under the line layer while filling, above it while drawing lines
+  paper.insertBefore(cvLive, layer === 'fill' ? cvLine : cvLine.nextSibling);
+  setCanvasRes(cvLive); clearCv(cvLive);
+  act = { type: 'draw', pid: e.pointerId, layer, tool: Ed.tool, color: toolCfg[Ed.tool].color, isPen, pr: pr0, sc: paperMap().sc,
+    sx: P[0], sy: P[1], rx: P[0], ry: P[1], p: [P[0], P[1], radiusFor(Ed.tool, pr0, isPen)] };
+  scheduleLive();
+});
+stage.addEventListener('pointermove', e => {
+  const pp = ptrs.get(e.pointerId); if (pp){ pp.x = e.clientX; pp.y = e.clientY; }
+  if (!act){
+    if (e.pointerType === 'mouse' && !e.buttons){ hover = toFrame(e.clientX, e.clientY); drawOverlay(); }
+    return;
+  }
+  if (act.type === 'pan'){ if (act.pid === e.pointerId){ view.tx = act.tx0 + e.clientX - act.x0; view.ty = act.ty0 + e.clientY - act.y0; applyView(); } return; }
+  if (act.type === 'pinch'){
+    if (!act.ids.includes(e.pointerId)) return;
+    const pa = ptrs.get(act.ids[0]), pb = ptrs.get(act.ids[1]); if (!pa || !pb) return;
+    const a = stageXY(pa.x, pa.y), b = stageXY(pb.x, pb.y); const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const ns = clamp(act.s0 * d / act.d0, .4, 8);
+    const X = (act.m0[0] - (view.bx + act.tx0)) / act.s0, Y = (act.m0[1] - (view.by + act.ty0)) / act.s0;
+    view.s = ns; view.tx = m[0] - view.bx - X * ns; view.ty = m[1] - view.by - Y * ns; applyView(); return;
+  }
+  if (act.type === 'selpinch'){
+    if (!act.ids.includes(e.pointerId)) return;
+    const pa = ptrs.get(act.ids[0]), pb = ptrs.get(act.ids[1]); if (!pa || !pb) return;
+    const A = toFrame(pa.x, pa.y), B = toFrame(pb.x, pb.y), b0 = act.box0;
+    const f = clamp(Math.hypot(B[0] - A[0], B[1] - A[1]) / (Math.hypot(act.B0[0] - act.A0[0], act.B0[1] - act.A0[1]) || 1), .02, 50);
+    const da = Math.atan2(B[1] - A[1], B[0] - A[0]) - Math.atan2(act.B0[1] - act.A0[1], act.B0[0] - act.A0[0]);
+    const m0 = [(act.A0[0] + act.B0[0]) / 2, (act.A0[1] + act.B0[1]) / 2], m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+    const dx = b0.cx - m0[0], dy = b0.cy - m0[1], co = Math.cos(da) * f, si = Math.sin(da) * f;
+    act.box1 = { cx: m[0] + co * dx - si * dy, cy: m[1] + si * dx + co * dy, w: b0.w * f, h: b0.h * f, a: b0.a + da };
+    previewXform(); return;
+  }
+  if (act.pid !== e.pointerId) return;
+  if (act.type === 'xform'){ xformTo(toFrame(e.clientX, e.clientY), e.shiftKey); return; }
+  if (act.type === 'lasso'){
+    const P = toFrame(e.clientX, e.clientY), L = act.pts[act.pts.length - 1];
+    if (Math.hypot(P[0] - L[0], P[1] - L[1]) * paperMap().sc >= 2){ act.pts.push(P); drawOverlay(); }
+    return;
+  }
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  for (const ev of (evs.length ? evs : [e])){
+    const [x, y] = toFrame(ev.clientX, ev.clientY);
+    if (act.type === 'erase'){
+      const L = act.pts[act.pts.length - 1]; if (Math.hypot(x - L[0], y - L[1]) < .9) continue;
+      act.pts.push([x, y]); act.live.push(x, y, act.R); const k = act.live.length / 3 - 2;
+      for (const cv of [cvFill, cvLine]) drawSegLive(layerCtx(cv), act.live, k, false, '#000', true);
+      continue;
+    } else {
+      // steady the hand-jitter: follow the pen with a little lag (stronger for the pencil's fine sensor noise)
+      const p = act.p, n = p.length / 3, k = act.isPen ? .5 : .35;
+      act.rx = x; act.ry = y; act.sx += (x - act.sx) * (1 - k); act.sy += (y - act.sy) * (1 - k);
+      if (act.isPen){ const raw = ev.pressure > 0 ? ev.pressure : act.pr; act.pr = penPressure(act.pr + (raw - act.pr) * .5, act.pr); }
+      const pr = radiusFor(act.tool, act.isPen ? act.pr : .5, act.isPen);
+      if (Math.hypot(act.sx - p[3 * n - 3], act.sy - p[3 * n - 2]) * act.sc < .8){ p[3 * n - 1] = pr; continue; }
+      p.push(act.sx, act.sy, pr);
+    }
+  }
+  if (act && act.type === 'draw') scheduleLive();
+});
+let liveRaf = 0;
+function scheduleLive(){
+  if (liveRaf) return;
+  liveRaf = requestAnimationFrame(() => { liveRaf = 0; if (!act || act.type !== 'draw') return; clearCv(cvLive); drawStrokeTo(layerCtx(cvLive), { c: act.color, p: act.p }); });
+}
+function endPtr(e){
+  ptrs.delete(e.pointerId);
+  if (!act) return;
+  if (act.type === 'pinch' || act.type === 'selpinch'){
+    if (!act.ids.includes(e.pointerId)) return;
+    if (act.type === 'selpinch'){ if (e.type === 'pointerup') commitXform(); else cancelAct(); }
+    else act = null;
+    if ([...ptrs.values()].some(p => p.type === 'touch')) act = { type: 'idle', pid: -1 };
+    return;
+  }
+  if (act.type === 'idle'){ if (![...ptrs.values()].some(p => p.type === 'touch')) act = null; return; }
+  if (act.pid !== e.pointerId) return;
+  if (e.type === 'pointercancel' && act.type !== 'pan'){ cancelAct(); return; }
+  const a = act;
+  if (a.type === 'pan'){ act = null; return; }
+  if (a.type === 'xform'){ commitXform(); return; }
+  if (a.type === 'lasso'){
+    act = null;
+    const moved = Math.hypot(e.clientX - a.sx, e.clientY - a.sy) > 6 || a.pts.length > 4;
+    if (moved && a.pts.length >= 3) selectLasso(a.pts);
+    renderSelUI(); drawOverlay(); return;
+  }
+  if (a.type === 'erase'){
+    act = null;
+    const ns = eraseState(Ed.st(), a.pts, a.R);
+    if (ns) Ed.apply(ns); else renderLayers();
+    return;
+  }
+  if (a.type === 'draw'){
+    act = null; if (liveRaf){ cancelAnimationFrame(liveRaf); liveRaf = 0; }
+    const p = a.p, n = p.length / 3;
+    // finish toward where the pen actually lifted, so the smoothing lag does not shorten the line
+    const ex = a.sx + (a.rx - a.sx) * .6, ey = a.sy + (a.ry - a.sy) * .6;
+    if (Math.hypot(ex - p[3 * n - 3], ey - p[3 * n - 2]) * a.sc >= .8) p.push(ex, ey, p[3 * n - 1]);
+    const st = Ed.st(), s = { c: a.color, p: new Float32Array(p) };
+    clearCv(cvLive); drawStrokeTo(layerCtx(a.layer === 'fill' ? cvFill : cvLine), s);
+    Ed.apply({ ...st, [a.layer]: st[a.layer].concat([s]) }, { noRender: true });
+  }
+}
+stage.addEventListener('pointerup', endPtr);
+stage.addEventListener('pointercancel', endPtr);
+stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse'){ hover = null; drawOverlay(); } });
+stage.addEventListener('wheel', e => {
+  e.preventDefault(); const [x, y] = stageXY(e.clientX, e.clientY);
+  if (e.ctrlKey || e.metaKey) zoomAt(x, y, view.s * Math.exp(-e.deltaY * 0.01));
+  else { view.tx -= e.deltaX; view.ty -= e.deltaY; applyView(); }
+}, { passive: false });
+stage.addEventListener('contextmenu', e => e.preventDefault());
+
+function segsCross(ax, ay, bx, by, cx, cy, dx, dy){
+  const d1 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx), d2 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
+  const d3 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax), d4 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
+  return (d1 > 0) !== (d2 > 0) && (d3 > 0) !== (d4 > 0);
+}
+function segCrossesPoly(x1, y1, x2, y2, poly){
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (segsCross(x1, y1, x2, y2, poly[j][0], poly[j][1], poly[i][0], poly[i][1])) return true;
+  return false;
+}
+function selectLasso(poly){
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  for (const [x, y] of poly){ a = Math.min(a, x); c = Math.max(c, x); b = Math.min(b, y); d = Math.max(d, y); }
+  const st = Ed.st(), set = new Set();
+  for (const s of [...st.fill, ...st.line]){
+    const bb = strokeBB(s); if (bb[0] > c || bb[2] < a || bb[1] > d || bb[3] < b) continue;
+    const p = s.p, n = p.length / 3;
+    for (let i = 0; i < n; i++){
+      const x = p[3 * i], y = p[3 * i + 1];
+      if (x >= a && x <= c && y >= b && y <= d && pointInPoly(x, y, poly)){ set.add(s); break; }
+      if (i < n - 1){
+        const x2 = p[3 * i + 3], y2 = p[3 * i + 4];
+        if (Math.max(x, x2) >= a && Math.min(x, x2) <= c && Math.max(y, y2) >= b && Math.min(y, y2) <= d && segCrossesPoly(x, y, x2, y2, poly)){ set.add(s); break; }
+      }
+    }
+  }
+  // A fill stroke that the eraser has trimmed is stored as several strands; pick up the whole visible piece.
+  const fams = new Set([...set].filter(s => s.g).map(s => s.g));
+  for (const fam of fams){
+    const members = st.fill.filter(s => s.g === fam); let grew = true;
+    while (grew){
+      grew = false;
+      for (const s of members){
+        if (set.has(s)) continue; const b1 = strokeBB(s);
+        for (const t of members){ if (!set.has(t)) continue; const b2 = strokeBB(t); if (b1[0] <= b2[2] + 1.5 && b2[0] <= b1[2] + 1.5 && b1[1] <= b2[3] + 1.5 && b2[1] <= b1[3] + 1.5){ set.add(s); grew = true; break; } }
+      }
+    }
+  }
+  Ed.sel = set.size ? { set, box: selBoxFrom(set) } : null;
+}
+
+/* ---------- frame renderer (preview, MP4) ---------- */
+const NOSTART = '、。，．・：；？！ー」』）】〉》〕｝〟’”ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ…‥,.!?)]}';
+function wrapText(ctx, text, maxW){
+  const out = [];
+  for (const para of String(text).split(/\r?\n/)){
+    if (!para){ out.push(''); continue; }
+    let line = '';
+    for (const ch of para){
+      const t = line + ch;
+      if (line && ctx.measureText(t).width > maxW && !NOSTART.includes(ch)){ out.push(line); line = ch === ' ' ? '' : ch; }
+      else line = t;
+    }
+    out.push(line);
+  }
+  while (out.length && out[out.length - 1] === '') out.pop();
+  return out;
+}
+function clipLines(ctx, lines, max, maxW){
+  if (lines.length <= max) return lines;
+  const out = lines.slice(0, max); let l = out[max - 1];
+  while (l && ctx.measureText(l + '…').width > maxW) l = [...l].slice(0, -1).join('');
+  out[max - 1] = l + '…'; return out;
+}
+function rr(ctx, x, y, w, h, r){ ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function tag(ctx, text, x, y, alignRight){
+  ctx.font = `600 34px ${MONOF}`; const w = ctx.measureText(text).width; const bw = w + 32, bh = 56; const bx = alignRight ? x - bw : x;
+  ctx.fillStyle = 'rgba(16,20,26,.78)'; rr(ctx, bx, y, bw, bh, 8); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(text, bx + 16, y + bh / 2 + 1);
+}
+function drawFrame(ctx, idx, cut, absF, ov){
+  ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(artFor(cut), 0, 0, W, H);
+  const px = 40, py = 36;
+  if (ov.cut) tag(ctx, `C-${String(idx + 1).padStart(3, '0')}`, px, py, false);
+  if (ov.tc) tag(ctx, fmtTC(absF), W - px, py, true);
+  if (ov.action && cut.action.trim()){
+    const size = 28, lh = size * 1.5, maxW = W * 0.42; ctx.font = `500 ${size}px ${UIF}`;
+    const lines = clipLines(ctx, wrapText(ctx, cut.action.trim(), maxW), 5, maxW);
+    const bw = Math.max(...lines.map(l => ctx.measureText(l).width)) + 36, bh = lines.length * lh + 22, by = py + (ov.cut ? 72 : 0);
+    ctx.fillStyle = 'rgba(255,255,255,.88)'; rr(ctx, px, by, bw, bh, 8); ctx.fill(); ctx.strokeStyle = 'rgba(16,20,26,.35)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#18212a'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    lines.forEach((l, i) => ctx.fillText(l, px + 18, by + 11 + lh * (i + .5)));
+  }
+  if (ov.dialogue && cut.dialogue.trim()){
+    const size = 46, lh = size * 1.38, maxW = W * 0.8; ctx.font = `700 ${size}px ${UIF}`;
+    const lines = clipLines(ctx, wrapText(ctx, cut.dialogue.trim(), maxW), 3, maxW);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round'; ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(10,12,15,.9)'; ctx.fillStyle = '#fff';
+    let y = H - 60 - (lines.length - 1) * lh;
+    for (const l of lines){ ctx.strokeText(l, W / 2, y); ctx.fillText(l, W / 2, y); y += lh; }
+  }
+  ctx.restore();
+}
+function allText(){ return project.title + allPanels().map(p => p.action + p.dialogue).join(''); }
+async function ensureFonts(text){
+  if (!document.fonts || !document.fonts.load) return;
+  const t = (text || '') + 'CUT画面アクションメモ台詞秒このページ計総尺コマ作成カットNo.0123456789+:/…ー';
+  try {
+    await Promise.race([Promise.all([
+      document.fonts.load(`400 40px "Zen Kaku Gothic New"`, t), document.fonts.load(`500 40px "Zen Kaku Gothic New"`, t),
+      document.fonts.load(`700 40px "Zen Kaku Gothic New"`, t), document.fonts.load(`600 40px "IBM Plex Mono"`, 'C-0123456789:+/ No.')
+    ]), new Promise(r => setTimeout(r, 5000))]);
+  } catch {}
+}
+
+/* ---------- playback ---------- */
+const pv = $('#pv'), pvCtx = pv.getContext('2d');
+let playT0 = 0, playF0 = 0, lastDrawn = -1;
+let actx = null, aSources = [], aT0 = 0, aClock = false;
+function audioCtx(){
+  if (!actx){ const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { actx = new C({ latencyHint: 'interactive' }); } catch { actx = new C(); } }
+  return actx;
+}
+function startAudio(f0){
+  stopAudio(); const ctx = audioCtx(); if (!ctx) return null;
+  const t0 = ctx.currentTime + .06;
+  project.audio.tracks.forEach(t => {
+    if (t.mute) return;
+    for (const c of t.clips){
+      const a = assets.get(c.asset); if (!a || !a.buf) continue;
+      const end = c.start + c.length; if (end <= f0) continue;
+      const sf = Math.max(f0, c.start), src = ctx.createBufferSource(), g = ctx.createGain();
+      src.buffer = a.buf; g.gain.value = c.gain; src.connect(g); g.connect(ctx.destination);
+      try { src.start(t0 + (sf - f0) / FPS, (c.offset + sf - c.start) / FPS, (end - sf) / FPS); aSources.push(src); } catch {}
+    }
+  });
+  return t0;
+}
+function stopAudio(){ for (const s2 of aSources) try { s2.stop(); } catch {} aSources = []; }
+async function play(){
+  if (playing){ stopPlay(); return; }
+  if (act) cancelAct();
+  // resume audio inside the tap/keypress itself (iPad requires it)
+  const withAudio = allClips().length > 0; const ctx = withAudio ? audioCtx() : null; if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  const total = totalFrames(); if (playhead >= total - 1) playhead = 0;
+  await ensureBgAll(); await ensureFonts(allText());
+  playing = true; pv.hidden = false; $('#playTag').hidden = false; playF0 = playhead; lastDrawn = -1;
+  aClock = !!ctx; if (aClock) aT0 = startAudio(playhead); else playT0 = performance.now();
+  renderTransport(); requestAnimationFrame(tick);
+}
+function playPos(now){ return aClock && actx ? Math.max(0, (actx.currentTime - aT0) * FPS) : (now - playT0) / 1000 * FPS; }
+function tick(now){
+  if (!playing) return;
+  const total = totalFrames(); const f = playF0 + Math.floor(playPos(now));
+  if (f >= total){ playhead = total - 1; stopPlay(); return; }
+  playhead = f;
+  if (f !== lastDrawn){ const e = at(f); drawFrame(pvCtx, e.ci, e.p, f, project.overlay); lastDrawn = f; }
+  placePlayhead(true); renderTC(); requestAnimationFrame(tick);
+}
+function stopPlay(){
+  if (!playing) return; playing = false; stopAudio(); pv.hidden = true; $('#playTag').hidden = true;
+  const e = at(playhead); if (e.p.id !== selPid) selectPanel(e.p.id, false);
+  renderTransport();
+}
+
+/* ---------- timeline ---------- */
+const tlScroll = $('#tlScroll'), tlInner = $('#tlInner'), track = $('#track'), ruler = $('#ruler'), phEl = $('#playhead'), dropEl = $('#drop');
+const PADL = 12;
+const fx = f => PADL + f / FPS * pps;
+function buildTimeline(){
+  track.innerHTML = project.cuts.map((c, ci) => `<div class="blk" data-cut="${c.id}" title="CUT ${ci + 1}"><div class="blk-top"><span><span class="blk-no">${ci + 1}</span> <span class="blk-np"></span></span><span class="blk-dur"></span></div>` +
+    c.panels.map(p => { const t = thumbs.get(p.id); const url = t && t.st === art.get(p.id) ? t.url : '';
+      return `<div class="pnl" data-id="${p.id}"><div class="blk-th">${url ? `<img alt="" src="${url}">` : ''}</div><div class="blk-h" data-h="1" title="ドラッグで尺を調整(6コマ単位)"></div></div>`; }).join('') + `</div>`
+  ).join('') + `<button type="button" class="blk-add" title="最後にカットを追加" aria-label="最後にカットを追加">＋</button>`;
+  buildAudio(); markSelected(); layoutTimeline();
+  for (const p of allPanels()){ const t = thumbs.get(p.id); if (!t || t.st !== art.get(p.id)) refreshThumb(p.id); }
+}
+function layoutTimeline(){
+  const total = totalFrames();
+  const width = Math.max(fx(Math.max(total, audioEnd())) + 80, tlScroll.clientWidth);
+  tlInner.style.width = width + 'px';
+  const blks = track.querySelectorAll('.blk'); let s = 0;
+  project.cuts.forEach((c, ci) => {
+    const b = blks[ci]; if (!b) return; const cf = cutFrames(c);
+    b.style.left = fx(s) + 'px'; b.style.width = Math.max(8, cf / FPS * pps - 2) + 'px';
+    b.querySelector('.blk-dur').textContent = fmtSK(cf); b.querySelector('.blk-no').textContent = ci + 1;
+    b.querySelector('.blk-np').textContent = c.panels.length > 1 ? `${c.panels.length}P` : '';
+    const ps = b.querySelectorAll('.pnl'); let o = 0;
+    c.panels.forEach((p, pi) => { const el = ps[pi]; if (!el) return; el.style.left = (o / FPS * pps) + 'px'; el.style.width = Math.max(4, p.frames / FPS * pps) + 'px'; o += p.frames; });
+    s += cf;
+  });
+  const add = track.querySelector('.blk-add'); if (add) add.style.left = (fx(total) + 6) + 'px';
+  const lab = [1, 2, 5, 10, 15, 30, 60].find(v => v * pps >= 54) || 60;
+  const minor = pps >= 14 ? 1 : 5; const secs = Math.ceil((width - PADL) / pps);
+  let html = '';
+  for (let s2 = 0; s2 <= secs; s2 += minor){
+    const isLab = s2 % lab === 0; const m = Math.floor(s2 / 60);
+    html += `<div class="tick${isLab ? ' lab' : ''}" style="left:${PADL + s2 * pps}px">${isLab ? `<span>${m ? m + ':' + pad2(s2 % 60) : s2 + 's'}</span>` : ''}</div>`;
+    if (pps >= 48) for (let q = 1; q < 4; q++) html += `<div class="tick sub" style="left:${PADL + (s2 + q / 4) * pps}px"></div>`;
+  }
+  ruler.innerHTML = html;
+  layoutAudio(); placePlayhead(); renderTransport();
+}
+function placePlayhead(follow){
+  const x = fx(playhead); phEl.style.left = x + 'px';
+  if (follow){ const l = tlScroll.scrollLeft, w = tlScroll.clientWidth; if (x > l + w - 40 || x < l) tlScroll.scrollLeft = x - 60; }
+}
+function renderTC(){ $('#tcNow').textContent = fmtTC(playhead); }
+function renderTransport(){
+  renderTC(); $('#tcTotal').textContent = fmtTC(totalFrames()); const np = allPanels().length; $('#tcInfo').textContent = `${project.cuts.length}カット` + (np > project.cuts.length ? `・${np}パネル` : '');
+  $('#playLab').textContent = playing ? '停止' : '再生';
+  $('#playIco').innerHTML = playing ? '<rect x="3.5" y="3.5" width="9" height="9" rx="1"/>' : '<path d="M4 2.8v10.4a.6.6 0 00.9.5l8.2-5.2a.6.6 0 000-1L4.9 2.3a.6.6 0 00-.9.5z"/>';
+}
+function markSelected(){
+  const L = loc(selPid);
+  for (const b of track.querySelectorAll('.blk')) b.classList.toggle('is-sel', !!L && b.dataset.cut === L.c.id);
+  for (const p of track.querySelectorAll('.pnl')) p.classList.toggle('is-sel', p.dataset.id === selPid);
+}
+function scrollToPanel(pid){
+  const x0 = fx(panelStart(pid)), L = loc(pid); if (!L) return; const x1 = x0 + L.p.frames / FPS * pps;
+  const l = tlScroll.scrollLeft, w = tlScroll.clientWidth;
+  if (x0 < l + 8) tlScroll.scrollLeft = x0 - 40; else if (x1 > l + w - 8) tlScroll.scrollLeft = Math.min(x0 - 40, x1 - w + 40);
+}
+function setPlayheadFromX(clientX){
+  const r = tlInner.getBoundingClientRect(); const total = totalFrames();
+  playhead = clamp(Math.round((clientX - r.left - PADL) / pps * FPS), 0, Math.max(0, total - 1));
+  placePlayhead(); renderTC();
+  if (playing) { playF0 = playhead; if (aClock) aT0 = startAudio(playhead); else playT0 = performance.now(); return; }
+  const e = at(playhead); if (e.p.id !== selPid) selectPanel(e.p.id, false);
+}
+let scrub = null;
+ruler.addEventListener('pointerdown', e => { e.preventDefault(); scrub = e.pointerId; ruler.setPointerCapture(e.pointerId); setPlayheadFromX(e.clientX); });
+ruler.addEventListener('pointermove', e => { if (scrub === e.pointerId) setPlayheadFromX(e.clientX); });
+ruler.addEventListener('pointerup', e => { if (scrub === e.pointerId) scrub = null; });
+ruler.addEventListener('pointercancel', () => { scrub = null; });
+
+let tl = null;
+track.addEventListener('pointerdown', e => {
+  if (e.target.closest('.blk-add')) return;
+  const blk = e.target.closest('.blk'); if (!blk) return;
+  const cutId = blk.dataset.cut, pnl = e.target.closest('.pnl');
+  const ci = project.cuts.findIndex(c => c.id === cutId); if (ci < 0) return;
+  const pid = pnl ? pnl.dataset.id : project.cuts[ci].panels[0].id;
+  if (pnl && e.target.closest('[data-h]')){
+    e.preventDefault(); e.stopPropagation(); track.setPointerCapture(e.pointerId);
+    tl = { mode: 'resize', pid, pid0: e.pointerId, x0: e.clientX, f0: loc(pid).p.frames };
+    if (pid !== selPid) selectPanel(pid, false);
+    return;
+  }
+  tl = { mode: 'press', pid, cutId, pid0: e.pointerId, x0: e.clientX, y0: e.clientY, type: e.pointerType, blk };
+  if (e.pointerType !== 'touch') { try { track.setPointerCapture(e.pointerId); } catch {} }
+});
+track.addEventListener('pointermove', e => {
+  if (!tl || tl.pid0 !== e.pointerId) return;
+  const dx = e.clientX - tl.x0;
+  if (tl.mode === 'resize'){
+    const p = loc(tl.pid).p; const nf = Math.max(SNAP, Math.round((tl.f0 + dx / pps * FPS) / SNAP) * SNAP);
+    if (nf !== p.frames){ p.frames = nf; layoutTimeline(); renderDetail(); }
+    return;
+  }
+  if (tl.mode === 'press'){
+    if (tl.type === 'touch'){ if (Math.abs(dx) > 8 || Math.abs(e.clientY - tl.y0) > 8) tl = null; return; }
+    if (Math.abs(dx) > 5){ tl.mode = 'move'; tl.blk.classList.add('is-drag'); }
+    else return;
+  }
+  if (tl.mode === 'move'){
+    tl.blk.style.transform = `translateX(${dx}px)`;
+    const r = tlInner.getBoundingClientRect(); const x = e.clientX - r.left;
+    const others = project.cuts.map((c, i) => ({ c, i })).filter(o => o.c.id !== tl.cutId);
+    let target = 0; for (const o of others){ if (fx(cutStartF(o.i) + cutFrames(o.c) / 2) < x) target++; }
+    tl.target = target;
+    const bx = target < others.length ? fx(cutStartF(others[target].i)) : fx(totalFrames());
+    dropEl.hidden = false; dropEl.style.left = bx + 'px';
+  }
+});
+function endTl(e){
+  if (!tl || tl.pid0 !== e.pointerId) return;
+  const t = tl; tl = null; dropEl.hidden = true;
+  if (t.mode === 'resize'){ changed(); renderDetail(); return; }
+  if (t.mode === 'press' && e.type === 'pointerup'){ selectPanel(t.pid, true); return; }
+  if (t.mode === 'move'){
+    t.blk.classList.remove('is-drag'); t.blk.style.transform = '';
+    if (e.type === 'pointerup' && t.target != null){
+      const from = project.cuts.findIndex(c => c.id === t.cutId); const [c] = project.cuts.splice(from, 1); project.cuts.splice(t.target, 0, c);
+      changed(); buildTimeline(); renderDetail();
+      playhead = panelStart(selPid); placePlayhead(); renderTC();
+    }
+  }
+}
+track.addEventListener('pointerup', endTl);
+track.addEventListener('pointercancel', endTl);
+track.addEventListener('click', e => { if (e.target.closest('.blk-add')) addCutAt(project.cuts.length); });
+
+/* ---------- audio tracks ---------- */
+const lanes = [$('#lane0'), $('#lane1')];
+function buildAudio(){
+  project.audio.tracks.forEach((t, ti) => {
+    lanes[ti].innerHTML = `<span class="alabel${t.mute ? ' is-mute' : ''}" data-mute="${ti}" title="タップでミュート切り替え">A${ti + 1}</span>` +
+      t.clips.map(c => { const a = assets.get(c.asset); return `<div class="aclip${c.id === selClip ? ' is-sel' : ''}${t.mute ? ' is-mute' : ''}" data-clip="${c.id}"><canvas></canvas><span class="aname">${esc(a ? a.name : '音声')}</span><i class="ah l" data-edge="l"></i><i class="ah r" data-edge="r"></i></div>`; }).join('');
+  });
+  layoutAudio(); renderClipBar();
+}
+function layoutAudio(){
+  const k = dpr();
+  for (const { c } of allClips()){
+    const el = tlInner.querySelector(`.aclip[data-clip="${c.id}"]`); if (!el) continue;
+    const w = Math.max(6, c.length / FPS * pps);
+    el.style.left = fx(c.start) + 'px'; el.style.width = w + 'px';
+    const cv = el.firstElementChild, key = `${w}|${c.offset}|${c.length}|${c.asset}|${!!(assets.get(c.asset) || {}).peaks}`;
+    if (cv.dataset.key !== key){ cv.dataset.key = key; drawWave(cv, c, Math.min(4096, Math.round(w * k)), Math.round(34 * k)); }
+  }
+}
+function drawWave(cv, c, w, h){
+  cv.width = Math.max(1, w); cv.height = Math.max(1, h); const g = cv.getContext('2d'); g.clearRect(0, 0, w, h);
+  const a = assets.get(c.asset); if (!a || !a.peaks) return;
+  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--wave').trim() || '#2f7d52';
+  const pk = a.peaks, perSec = 100, t0 = c.offset / FPS, t1 = (c.offset + c.length) / FPS, mid = h * .58, amp = h * .4;
+  for (let x = 0; x < w; x++){
+    const i0 = Math.floor((t0 + (t1 - t0) * x / w) * perSec), i1 = Math.max(i0 + 1, Math.floor((t0 + (t1 - t0) * (x + 1) / w) * perSec));
+    let m = 0; for (let i = i0; i < i1 && i < pk.length; i++) if (pk[i] > m) m = pk[i];
+    const y = Math.max(.5, m * amp); g.fillRect(x, mid - y, 1, y * 2);
+  }
+}
+function computePeaks(buf){
+  const perSec = 100, n = Math.ceil(buf.duration * perSec), out = new Float32Array(n), step = Math.max(1, Math.floor(buf.sampleRate / perSec));
+  const chs = []; for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) chs.push(buf.getChannelData(c));
+  for (let i = 0; i < n; i++){ let m = 0; const s0 = i * step, s1 = Math.min(buf.length, s0 + step); for (const d of chs) for (let j = s0; j < s1; j += 4){ const v = Math.abs(d[j]); if (v > m) m = v; } out[i] = Math.min(1, m); }
+  return out;
+}
+const AUDIO_EXT = { 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/flac': 'flac', 'audio/opus': 'opus', 'audio/webm': 'webm' };
+async function decodeAsset(a){
+  if (a.buf) return a; const ctx = audioCtx(); if (!ctx) return a;
+  try { const ab = await a.blob.arrayBuffer(); a.buf = await ctx.decodeAudioData(ab); a.dur = a.buf.duration; a.peaks = computePeaks(a.buf); } catch { a.failed = true; }
+  return a;
+}
+async function decodeAllAssets(){ for (const a of assets.values()) await decodeAsset(a); layoutAudio(); }
+function assetMeta(){ const ref = referencedAssets(); return [...ref].map(id => assets.get(id)).filter(Boolean).map(a => ({ id: a.id, name: a.name, type: a.type, ext: a.ext, dur: a.dur || 0 })); }
+async function importAudio(files){
+  if (!audioCtx()){ toast('このブラウザでは音声を扱えません。'); return; }
+  let start = playhead, last = null;
+  for (const f of files){
+    const ext = (f.name.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() || AUDIO_EXT[f.type] || 'bin';
+    const a = { id: uid(), name: f.name.replace(/\.[^.]+$/, '').slice(0, 80) || '音声', type: f.type || 'audio/' + ext, ext, blob: f, buf: null, peaks: null, dur: 0 };
+    await decodeAsset(a);
+    if (!a.buf){ toast(`「${f.name}」は読み込めませんでした。WAV・MP3・M4Aなどを選んでください。`, { ms: 6000 }); continue; }
+    assets.set(a.id, a);
+    const len = Math.max(1, Math.round(a.dur * FPS));
+    const free = ti => project.audio.tracks[ti].clips.every(c => c.start + c.length <= start || c.start >= start + len);
+    const ti = free(0) ? 0 : free(1) ? 1 : 0;
+    const clip = { id: uid(), asset: a.id, start, offset: 0, length: len, gain: 1 };
+    project.audio.tracks[ti].clips.push(clip); last = clip; start += len;
+  }
+  if (last){ selClip = last.id; changed(); buildAudio(); layoutTimeline(); toast('音声を読み込みました。クリップをドラッグして位置を調整できます。'); }
+}
+function findClip(id){ for (const x of allClips()) if (x.c.id === id) return x; return null; }
+function renderClipBar(){
+  const x = selClip && findClip(selClip); $('#clipBar').hidden = !x;
+  if (!x) return; const a = assets.get(x.c.asset);
+  $('#clipName').textContent = `A${x.ti + 1} · ${a ? a.name : '音声'} · ${fmtTC(x.c.start)}〜 ${fmtSK(x.c.length)}`;
+  $('#clipGain').value = Math.round(x.c.gain * 100); $('#clipGainOut').textContent = Math.round(x.c.gain * 100) + '%';
+}
+function selectClip(id){ selClip = id; for (const el of tlInner.querySelectorAll('.aclip')) el.classList.toggle('is-sel', el.dataset.clip === id); renderClipBar(); }
+function deleteClip(){
+  const x = selClip && findClip(selClip); if (!x) return;
+  const i = x.t.clips.indexOf(x.c); x.t.clips.splice(i, 1); selClip = null; changed(); buildAudio(); layoutTimeline();
+  toast('音声クリップを削除しました', { action: '元に戻す', ms: 6000, onAction: () => { x.t.clips.splice(Math.min(i, x.t.clips.length), 0, x.c); selClip = x.c.id; changed(); buildAudio(); layoutTimeline(); } });
+}
+function snapTargets(){ const out = [playhead]; for (const e of flat()) out.push(e.start); out.push(totalFrames()); return out; }
+let ad = null;
+for (const lane of lanes){
+  lane.addEventListener('pointerdown', e => {
+    const lab = e.target.closest('[data-mute]');
+    if (lab){ const t = project.audio.tracks[+lab.dataset.mute]; t.mute = !t.mute; changed(); buildAudio(); if (playing && aClock){ playF0 = playhead; aT0 = startAudio(playhead); } return; }
+    const el = e.target.closest('.aclip'); if (!el){ selectClip(null); return; }
+    const x = findClip(el.dataset.clip); if (!x) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    const edge = e.target.closest('[data-edge]');
+    ad = { mode: edge ? edge.dataset.edge : 'move', x, el, pid: e.pointerId, x0: e.clientX, y0: e.clientY, s0: x.c.start, o0: x.c.offset, l0: x.c.length, moved: false, targets: snapTargets() };
+    selectClip(x.c.id);
+  });
+}
+function snapF(f){ const tol = 6 / pps * FPS; let best = f, bd = tol; for (const t of ad.targets){ const d = Math.abs(t - f); if (d < bd){ bd = d; best = t; } } return best; }
+tlInner.addEventListener('pointermove', e => {
+  if (!ad || ad.pid !== e.pointerId) return;
+  const dF = Math.round((e.clientX - ad.x0) / pps * FPS), c = ad.x.c, a = assets.get(c.asset);
+  const srcLen = a && a.dur ? Math.round(a.dur * FPS) : c.offset + c.length;
+  if (Math.abs(e.clientX - ad.x0) > 3 || Math.abs(e.clientY - ad.y0) > 3) ad.moved = true;
+  if (ad.mode === 'move'){
+    let ns = Math.max(0, ad.s0 + dF); const sEnd = snapF(ns + c.length) - c.length, sStart = snapF(ns);
+    if (sStart !== ns) ns = sStart; else if (sEnd !== ns) ns = Math.max(0, sEnd);
+    c.start = ns;
+    const r = tlInner.getBoundingClientRect(), y = e.clientY - r.top, ti = y < 170 ? 0 : 1;
+    if (ti !== ad.x.ti){ const from = ad.x.t; from.clips.splice(from.clips.indexOf(c), 1); const to = project.audio.tracks[ti]; to.clips.push(c); ad.x = { c, t: to, ti }; buildAudio(); ad.el = tlInner.querySelector(`.aclip[data-clip="${c.id}"]`); try { ad.el.setPointerCapture(e.pointerId); } catch {} }
+  } else if (ad.mode === 'l'){
+    let no = clamp(ad.o0 + dF, 0, ad.o0 + ad.l0 - 1); let ns = ad.s0 + (no - ad.o0);
+    if (ns < 0){ no -= ns; ns = 0; }
+    const sn = snapF(ns); if (sn !== ns && ad.o0 + (sn - ad.s0) >= 0 && sn < ad.s0 + ad.l0){ no = ad.o0 + (sn - ad.s0); ns = sn; }
+    c.offset = no; c.start = ns; c.length = ad.l0 - (no - ad.o0);
+  } else {
+    let nl = clamp(ad.l0 + dF, 1, srcLen - c.offset); const se = snapF(c.start + nl); if (se !== c.start + nl && se - c.start >= 1 && se - c.start <= srcLen - c.offset) nl = se - c.start;
+    c.length = nl;
+  }
+  layoutTimeline(); renderClipBar();
+});
+function endAd(e){ if (!ad || ad.pid !== e.pointerId) return; const m = ad.moved; ad = null; if (m){ changed(); if (playing && aClock){ playF0 = playhead; aT0 = startAudio(playhead); } } }
+tlInner.addEventListener('pointerup', endAd);
+tlInner.addEventListener('pointercancel', endAd);
+$('#pAudio').onclick = () => $('#fileAudio').click();
+$('#fileAudio').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) importAudio(fs); };
+$('#clipGain').addEventListener('input', e => { const x = selClip && findClip(selClip); if (!x) return; x.c.gain = +e.target.value / 100; $('#clipGainOut').textContent = e.target.value + '%'; changed(); });
+$('#clipDel').onclick = deleteClip;
+$('#clipNone').onclick = () => selectClip(null);
+
+/* ---------- cut sheet ---------- */
+function renderDetail(){
+  const L = loc(selPid); if (!L) return; const { c, ci, p, pi } = L;
+  $('#cutNo').textContent = ci + 1; $('#pnlNo').textContent = `${pi + 1} / ${c.panels.length}`; $('#cutCount').textContent = project.cuts.length;
+  $('#cutStart').textContent = fmtTC(panelStart(p.id)); $('#cutDur').textContent = fmtSK(cutFrames(c));
+  const sec = $('#inSec'), fr = $('#inFr');
+  if (document.activeElement !== sec) sec.value = Math.floor(p.frames / FPS);
+  if (document.activeElement !== fr) fr.value = p.frames % FPS;
+  $('#durFrames').textContent = `${p.frames}コマ`;
+  for (const [el, key] of [[$('#inAction'), 'action'], [$('#inDialogue'), 'dialogue']]) if (document.activeElement !== el || el.dataset.id !== p.id){ el.value = p[key]; el.dataset.id = p.id; }
+  $('#nLeft').disabled = pi === 0; $('#nRight').disabled = pi === c.panels.length - 1;
+  $('#cLeft').disabled = ci === 0; $('#cRight').disabled = ci === project.cuts.length - 1;
+  $('#cSplit').disabled = pi === 0; $('#cMerge').disabled = ci === 0;
+}
+function durFromInputs(){
+  const p = curPanel(); if (!p) return;
+  const s = Math.max(0, parseInt($('#inSec').value, 10) || 0), f = Math.max(0, parseInt($('#inFr').value, 10) || 0);
+  p.frames = Math.max(1, s * FPS + f); $('#durFrames').textContent = `${p.frames}コマ`; layoutTimeline(); renderDetailMeta(); changed();
+}
+function renderDetailMeta(){ const L = loc(selPid); if (L) $('#cutDur').textContent = fmtSK(cutFrames(L.c)); }
+$('#inSec').addEventListener('input', durFromInputs);
+$('#inFr').addEventListener('input', durFromInputs);
+for (const id of ['#inSec', '#inFr']) $(id).addEventListener('change', () => { const p = curPanel(); if (p){ $('#inSec').value = Math.floor(p.frames / FPS); $('#inFr').value = p.frames % FPS; } });
+$('#inAction').addEventListener('input', e => { const p = curPanel(); if (p){ p.action = e.target.value; changed(); } });
+$('#inDialogue').addEventListener('input', e => { const p = curPanel(); if (p){ p.dialogue = e.target.value; changed(); } });
+
+function selectPanel(pid, movePlayhead){
+  if (playing && movePlayhead) stopPlay();
+  if (pid !== selPid){ selPid = pid; markSelected(); renderDetail(); Ed.load(pid); }
+  if (movePlayhead){ playhead = panelStart(pid); placePlayhead(); renderTC(); }
+  scrollToPanel(pid);
+}
+function afterStructure(pid){ changed(); buildTimeline(); selPid = null; selectPanel(pid, true); renderDetail(); }
+function addPanel(offset, dup){
+  if (act) cancelAct();
+  const L = loc(selPid); const np = dup ? { ...L.p, id: uid() } : blankPanel(72);
+  art.set(np.id, dup ? artOf(L.p.id) : emptyArt()); dirtyArt.add(np.id);
+  L.c.panels.splice(L.pi + offset, 0, np); afterStructure(np.id);
+}
+function deletePanel(){
+  if (act) cancelAct();
+  const L = loc(selPid); if (L.c.panels.length === 1){ deleteCut(); return; }
+  const { c, pi, p } = L, st = art.get(p.id);
+  c.panels.splice(pi, 1); art.delete(p.id); dirtyArt.add(p.id);
+  afterStructure(c.panels[Math.min(pi, c.panels.length - 1)].id);
+  toast(`パネルを削除しました`, { action: '元に戻す', ms: 6000, onAction: () => {
+    if (!project.cuts.includes(c)) return; c.panels.splice(Math.min(pi, c.panels.length), 0, p); if (st) art.set(p.id, st); dirtyArt.add(p.id); afterStructure(p.id);
+  }});
+}
+function movePanel(d){
+  const L = loc(selPid), j = L.pi + d; if (j < 0 || j >= L.c.panels.length) return;
+  const [p] = L.c.panels.splice(L.pi, 1); L.c.panels.splice(j, 0, p); afterStructure(p.id);
+}
+function addCutAt(index){
+  if (act) cancelAct();
+  const c = blankCut(); art.set(c.panels[0].id, emptyArt()); dirtyArt.add(c.panels[0].id);
+  project.cuts.splice(index, 0, c); afterStructure(c.panels[0].id);
+}
+function deleteCut(){
+  if (act) cancelAct();
+  const L = loc(selPid); const { c, ci } = L; const sts = c.panels.map(p => [p.id, art.get(p.id)]);
+  project.cuts.splice(ci, 1); for (const p of c.panels){ art.delete(p.id); dirtyArt.add(p.id); }
+  if (!project.cuts.length){ const n = blankCut(); project.cuts.push(n); art.set(n.panels[0].id, emptyArt()); dirtyArt.add(n.panels[0].id); }
+  afterStructure(project.cuts[Math.min(ci, project.cuts.length - 1)].panels[0].id);
+  toast(`CUT ${ci + 1} を削除しました`, { action: '元に戻す', ms: 6000, onAction: () => {
+    project.cuts.splice(Math.min(ci, project.cuts.length), 0, c); for (const [id, st] of sts){ if (st) art.set(id, st); dirtyArt.add(id); }
+    afterStructure(c.panels[0].id);
+  }});
+}
+function moveCut(d){
+  const L = loc(selPid), j = L.ci + d; if (j < 0 || j >= project.cuts.length) return;
+  const [c] = project.cuts.splice(L.ci, 1); project.cuts.splice(j, 0, c); afterStructure(selPid);
+}
+function splitCut(){
+  const L = loc(selPid); if (!L || L.pi === 0) return;
+  const moved = L.c.panels.splice(L.pi); project.cuts.splice(L.ci + 1, 0, { id: uid(), panels: moved }); afterStructure(selPid);
+  toast(`CUT ${L.ci + 2} として分けました`);
+}
+function mergeCut(){
+  const L = loc(selPid); if (!L || L.ci === 0) return;
+  project.cuts[L.ci - 1].panels.push(...L.c.panels); project.cuts.splice(L.ci, 1); afterStructure(selPid);
+  toast(`CUT ${L.ci} に結合しました`);
+}
+$('#nBefore').onclick = () => addPanel(0);
+$('#nAfter').onclick = () => addPanel(1);
+$('#pAddPanel').onclick = () => addPanel(1);
+$('#nDup').onclick = () => addPanel(1, true);
+$('#nDel').onclick = deletePanel;
+$('#nLeft').onclick = () => movePanel(-1);
+$('#nRight').onclick = () => movePanel(1);
+$('#cBefore').onclick = () => addCutAt(loc(selPid).ci);
+$('#cAfter').onclick = () => addCutAt(loc(selPid).ci + 1);
+$('#pAdd').onclick = () => addCutAt(loc(selPid).ci + 1);
+$('#cDel').onclick = deleteCut;
+$('#cLeft').onclick = () => moveCut(-1);
+$('#cRight').onclick = () => moveCut(1);
+$('#cSplit').onclick = splitCut;
+$('#cMerge').onclick = mergeCut;
+
+/* ---------- tools ---------- */
+$('#swatches').innerHTML = PALETTE.map(([c, n]) => `<button type="button" class="sw" data-c="${c}" style="background:${c}" title="${n}" aria-label="${n}" aria-pressed="false"></button>`).join('');
+const sizeToSlider = (tool, v) => { const [a, b] = TOOLRANGE[tool]; return Math.round(Math.log(v / a) / Math.log(b / a) * 1000); };
+const sliderToSize = (tool, s) => { const [a, b] = TOOLRANGE[tool]; const v = a * Math.pow(b / a, s / 1000); return v < 10 ? Math.round(v * 2) / 2 : Math.round(v); };
+function renderTools(){
+  const t = Ed.tool;
+  for (const b of document.querySelectorAll('.seg [data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === t);
+  const colored = t === 'pen' || t === 'fill';
+  $('#swatches').classList.toggle('is-off', !colored);
+  for (const s of $('#swatches').children) s.setAttribute('aria-pressed', colored && s.dataset.c === toolCfg[t].color);
+  $('#sizeBox').style.visibility = t === 'lasso' ? 'hidden' : '';   // keep its space so the paper does not jump
+  if (t !== 'lasso'){ $('#tSize').value = sizeToSlider(t, toolCfg[t].size); $('#tSizeOut').textContent = toolCfg[t].size; $('#sizeLab').textContent = { pen: '線の太さ', fill: '塗りの太さ', eraser: '消しゴム' }[t]; }
+  stage.classList.toggle('is-lasso', t === 'lasso');
+}
+function setTool(t){
+  if (act) cancelAct();
+  if (t !== 'lasso') clearSel();
+  Ed.tool = t; renderTools(); drawOverlay();
+}
+for (const b of document.querySelectorAll('.seg [data-tool]')) b.onclick = () => setTool(b.dataset.tool);
+$('#swatches').addEventListener('click', e => {
+  const b = e.target.closest('.sw'); if (!b) return;
+  if (Ed.tool !== 'pen' && Ed.tool !== 'fill') setTool('pen');
+  toolCfg[Ed.tool].color = b.dataset.c; saveToolCfg(); renderTools();
+});
+function setSize(v){ const t = Ed.tool; if (t === 'lasso') return; const [a, b] = TOOLRANGE[t]; toolCfg[t].size = clamp(v, a, b); saveToolCfg(); renderTools(); drawOverlay(); }
+$('#tSize').addEventListener('input', e => setSize(sliderToSize(Ed.tool, +e.target.value)));
+$('#tUndo').onclick = () => Ed.undo();
+$('#tRedo').onclick = () => Ed.redo();
+$('#selDel').onclick = deleteSel;
+$('#selNone').onclick = clearSel;
+$('#tClear').onclick = () => { if (!Ed.id || act) return; const st = Ed.st(); if (!st.line.length && !st.fill.length && !st.bg) return; Ed.sel = null; Ed.apply(emptyArt()); };
+$('#tPenOnly').onchange = e => { Ed.penOnly = e.target.checked; };
+$('#tSafe').onchange = e => { $('#safe').hidden = !e.target.checked; };
+$('#tFit').onclick = fitView;
+$('#tImg').onclick = () => $('#fileImg').click();
+$('#fileImg').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f || !Ed.id) return;
+  try {
+    const bmp = await createImageBitmap(f); const k = Math.min(W / bmp.width, H / bmp.height);
+    const w = bmp.width * k, h = bmp.height * k; const cv = Object.assign(document.createElement('canvas'), { width: W, height: H });
+    cv.getContext('2d').drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h);
+    const blob = await canvasBlob(cv); await bgBitmap(blob);
+    Ed.apply({ ...Ed.st(), bg: blob });
+    toast('下絵を読み込みました。線と塗りはその上に描けます。');
+  } catch { toast('この画像は読み込めませんでした。PNGかJPEGを選んでください。'); }
+};
+$('#pPlay').onclick = play;
+$('#pHome').onclick = () => { if (playing) stopPlay(); selectPanel(project.cuts[0].panels[0].id, true); tlScroll.scrollLeft = 0; };
+$('#zoom').addEventListener('input', e => { const center = (tlScroll.scrollLeft + tlScroll.clientWidth / 2 - PADL) / pps; pps = +e.target.value; layoutTimeline(); tlScroll.scrollLeft = center * pps + PADL - tlScroll.clientWidth / 2; });
+$('#title').addEventListener('input', e => { project.title = e.target.value; changed(); });
+$('#noteClose').onclick = () => { project.sample = false; $('#sampleNote').hidden = true; changed(); };
+
+document.addEventListener('keydown', e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 's'){ e.preventDefault(); saveProject(); return; }
+  if (e.key === 'Alt') altDown = true;
+  if (typing || $('#dlg').open) return;
+  if (mod && e.key.toLowerCase() === 'z'){ e.preventDefault(); e.shiftKey ? Ed.redo() : Ed.undo(); return; }
+  if (mod && e.key.toLowerCase() === 'y'){ e.preventDefault(); Ed.redo(); return; }
+  if (mod) return;
+  const k = e.key.toLowerCase();
+  if (e.key === ' '){ e.preventDefault(); if (!e.repeat) play(); }
+  else if (k === 'b') setTool('pen');
+  else if (k === 'f') setTool('fill');
+  else if (k === 'e') setTool('eraser');
+  else if (k === 'l') setTool('lasso');
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && Ed.sel){ e.preventDefault(); deleteSel(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && selClip){ e.preventDefault(); deleteClip(); }
+  else if (e.key === 'Escape'){ if (act && (act.type === 'xform' || act.type === 'lasso')) cancelAct(); else clearSel(); }
+  else if (e.key === '[') setSize(toolCfg[Ed.tool] ? toolCfg[Ed.tool].size * .87 : 0);
+  else if (e.key === ']') setSize(toolCfg[Ed.tool] ? toolCfg[Ed.tool].size / .87 : 0);
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ e.preventDefault(); const fl = flat(); const i = fl.findIndex(x => x.p.id === selPid); const j = clamp(i + (e.key === 'ArrowLeft' ? -1 : 1), 0, fl.length - 1); selectPanel(fl[j].p.id, true); }
+  else if (e.key === 'Home'){ $('#pHome').click(); }
+});
+document.addEventListener('keyup', e => { if (e.key === 'Alt') altDown = false; });
+document.addEventListener('selectstart', e => { const el = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement; if (!el || !el.closest('input, textarea')) e.preventDefault(); });
+window.addEventListener('blur', () => { altDown = false; });
+
+/* ---------- dialogs & toasts ---------- */
+const dlg = $('#dlg');
+function dialog({ title, body, actions }){
+  return new Promise(res => {
+    dlg.innerHTML = `<div class="dlg-in"><h2>${esc(title)}</h2><div class="dlg-body"></div><div class="dlg-act"></div></div>`;
+    const bd = dlg.querySelector('.dlg-body'); if (typeof body === 'string') bd.innerHTML = body; else if (body) bd.append(body);
+    for (const a of actions){
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + (a.kind || ''); b.textContent = a.label;
+      b.onclick = () => { if (a.run){ a.run(b); return; } dlg.close(); res(a.value); };
+      dlg.querySelector('.dlg-act').append(b);
+    }
+    dlg.oncancel = e => { if (dlg.dataset.busy) { e.preventDefault(); return; } res(null); };
+    dlg.showModal();
+  });
+}
+function toast(msg, { action, onAction, ms = 3500 } = {}){
+  const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `<span>${esc(msg)}</span>`;
+  if (action){ const b = document.createElement('button'); b.type = 'button'; b.textContent = action; b.onclick = () => { t.remove(); onAction(); }; t.append(b); }
+  $('#toasts').append(t); setTimeout(() => t.remove(), ms);
+}
+
+/* ---------- handing files to the viewer ---------- */
+let dlCap = null;
+function downloadsCap(){
+  if (!window.claude || typeof window.claude.use !== 'function') return Promise.resolve(null);
+  return dlCap ??= Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 10000))]).catch(() => null);
+}
+async function offerFile(name, blob){
+  const d = await downloadsCap();
+  if (d){
+    try { await d.save({ filename: name, data: blob }); return true; }
+    catch (e) {
+      const code = e && e.code;
+      if (code === 'declined') toast('保存を取りやめました');
+      else if (code === 'rate_limited') toast('保存の確認がすでに開いています。少し待ってからもう一度押してください。');
+      else if (code === 'too_large') toast('ファイルが大きすぎて保存できませんでした');
+      else toast('この画面ではファイルを保存できません');
+      return false;
+    }
+  }
+  const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return true;
+}
+const baseName = () => (project.title.trim() || '絵コンテ').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 80);
+
+/* ---------- project file (.zip) ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u){ let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC_T[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function deflateRaw(u8){
+  if (typeof CompressionStream === 'undefined') return null;
+  try { return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); } catch { return null; }
+}
+function zipBuild(files){
+  const enc = new TextEncoder(); const parts = [], central = []; let off = 0;
+  for (const f of files){
+    const nm = enc.encode(f.name), crc = crc32(f.data), L = f.data.length, body = f.comp || f.data, method = f.comp ? 8 : 0;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, method, true);
+    lh.setUint16(10, 0, true); lh.setUint16(12, 0x21, true); lh.setUint32(14, crc, true); lh.setUint32(18, body.length, true); lh.setUint32(22, L, true);
+    lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+    parts.push(new Uint8Array(lh.buffer), nm, body);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, method, true);
+    ch.setUint16(12, 0, true); ch.setUint16(14, 0x21, true); ch.setUint32(16, crc, true); ch.setUint32(20, body.length, true); ch.setUint32(24, L, true);
+    ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+    central.push(new Uint8Array(ch.buffer), nm);
+    off += 30 + nm.length + body.length;
+  }
+  let cd = 0; for (const c of central) cd += c.length;
+  const e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cd, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: 'application/zip' });
+}
+async function unzip(buf){
+  const u = new Uint8Array(buf), dv = new DataView(buf); let e = -1;
+  for (let i = u.length - 22; i >= Math.max(0, u.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50){ e = i; break; }
+  if (e < 0) throw new Error('notzip');
+  const count = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const out = new Map(); const dec = new TextDecoder();
+  for (let k = 0; k < count; k++){
+    if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('notzip');
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+    const name = dec.decode(u.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+    const s = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+    let data = u.slice(s, s + csize);
+    if (method === 8) data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    else if (method !== 0) throw new Error('zipmethod');
+    out.set(name, data);
+  }
+  return out;
+}
+const q20 = v => Math.round(v * 20) / 20, q100 = v => Math.round(v * 100) / 100;
+function vecJSON(st){
+  const lay = arr => arr.map(s => { const a = new Array(s.p.length); for (let i = 0; i < s.p.length; i += 3){ a[i] = q20(s.p[i]); a[i + 1] = q20(s.p[i + 1]); a[i + 2] = q100(s.p[i + 2]); } return s.g ? { c: s.c, p: a, g: s.g } : { c: s.c, p: a }; });
+  return JSON.stringify({ v: 1, unit: 'px@1920x1080', line: lay(st.line), fill: lay(st.fill) });
+}
+function vecParse(obj){
+  const lay = arr => Array.isArray(arr) ? arr.filter(s => s && Array.isArray(s.p) && s.p.length >= 3 && s.p.length % 3 === 0 && s.p.every(Number.isFinite))
+    .map(s => { const o = { c: /^#[0-9a-fA-F]{6}$/.test(s.c) ? s.c : '#1b1f24', p: Float32Array.from(s.p) }; if (typeof s.g === 'string' && s.g.length < 40) o.g = s.g; return o; }) : [];
+  return { line: lay(obj && obj.line), fill: lay(obj && obj.fill) };
+}
+async function saveProject(){
+  if (act) cancelAct();
+  const enc = new TextEncoder();
+  project.audio.assets = assetMeta();
+  const files = [{ name: 'project.json', data: enc.encode(JSON.stringify({ ...project, version: 3, sample: undefined }, null, 2)) }];
+  for (const p of allPanels()){
+    const st = artOf(p.id);
+    if (st.line.length || st.fill.length){ const data = enc.encode(vecJSON(st)); files.push({ name: `vectors/${p.id}.json`, data, comp: await deflateRaw(data) }); }
+    if (st.bg) files.push({ name: `images/${p.id}.png`, data: new Uint8Array(await st.bg.arrayBuffer()) });
+  }
+  for (const m of project.audio.assets){ const a = assets.get(m.id); if (a) files.push({ name: `audio/${a.id}.${a.ext}`, data: new Uint8Array(await a.blob.arrayBuffer()) }); }
+  const ok = await offerFile(`${baseName()}.zip`, zipBuild(files));
+  if (ok){ unsavedFile = false; renderStatus(); persist(); toast('プロジェクトを保存しました。このファイルを他の端末で「開く」と続きから作業できます。', { ms: 5000 }); }
+}
+// Accepts v3 (cuts with panels) and older files (one drawing per cut: that cut becomes a cut with one panel of the same id).
+function normalize(p){
+  if (!p || !Array.isArray(p.cuts)) throw new Error('format');
+  const out = blankProject(); out.title = String(p.title || '');
+  if (p.overlay) for (const k of Object.keys(out.overlay)) if (k in p.overlay) out.overlay[k] = !!p.overlay[k];
+  const seen = new Set(); const okId = id => typeof id === 'string' && /^[\w-]{1,64}$/.test(id) && !seen.has(id);
+  const panel = q => { const id = okId(q.id) ? q.id : uid(); seen.add(id); return { id, frames: Math.max(1, Math.round(+q.frames) || 72), action: String(q.action || ''), dialogue: String(q.dialogue || '') }; };
+  out.cuts = p.cuts.map(c => {
+    const ps = Array.isArray(c.panels) && c.panels.length ? c.panels.map(panel) : [panel(c)];
+    return { id: Array.isArray(c.panels) && okId(c.id) ? c.id : uid(), panels: ps };
+  });
+  if (!out.cuts.length) out.cuts = [blankCut()];
+  out.audio = normalizeAudio(p.audio);
+  return out;
+}
+function normalizeAudio(au){
+  const out = blankAudio(); if (!au || !Array.isArray(au.tracks)) return out;
+  const ids = new Set(), num = (v, d) => Number.isFinite(+v) ? Math.round(+v) : d;
+  out.assets = (Array.isArray(au.assets) ? au.assets : []).filter(m => m && typeof m.id === 'string' && /^[\w-]{1,64}$/.test(m.id))
+    .map(m => { ids.add(m.id); return { id: m.id, name: String(m.name || '音声').slice(0, 80), type: String(m.type || ''), ext: /^[a-z0-9]{1,5}$/i.test(m.ext) ? m.ext : 'bin', dur: +m.dur || 0 }; });
+  au.tracks.slice(0, 2).forEach((t, ti) => {
+    out.tracks[ti].mute = !!(t && t.mute);
+    out.tracks[ti].clips = (t && Array.isArray(t.clips) ? t.clips : []).filter(c => c && ids.has(c.asset))
+      .map(c => ({ id: typeof c.id === 'string' ? c.id : uid(), asset: c.asset, start: Math.max(0, num(c.start, 0)), offset: Math.max(0, num(c.offset, 0)), length: Math.max(1, num(c.length, 24)), gain: clamp(+c.gain || (c.gain === 0 ? 0 : 1), 0, 2) }));
+  });
+  return out;
+}
+async function openProjectFile(file){
+  try {
+    const entries = await unzip(await file.arrayBuffer());
+    const pj = [...entries.keys()].find(n => /(^|\/)project\.json$/.test(n)); if (!pj) throw new Error('format');
+    const prefix = pj.slice(0, -'project.json'.length); const dec = new TextDecoder();
+    const p = normalize(JSON.parse(dec.decode(entries.get(pj))));
+    const states = new Map();
+    for (const q of p.cuts.flatMap(c => c.panels)){
+      const v = entries.get(`${prefix}vectors/${q.id}.json`), img = entries.get(`${prefix}images/${q.id}.png`);
+      const st = v ? { ...vecParse(JSON.parse(dec.decode(v))), bg: null } : emptyArt();
+      if (img) st.bg = new Blob([img], { type: 'image/png' });
+      states.set(q.id, st);
+    }
+    const auds = new Map();
+    for (const m of p.audio.assets){ const d = entries.get(`${prefix}audio/${m.id}.${m.ext}`); if (d) auds.set(m.id, new Blob([d], { type: m.type || 'application/octet-stream' })); }
+    await loadProject(p, states, false, auds);
+    toast(`「${p.title || '無題'}」を開きました`);
+  } catch (e) { toast('このファイルは開けませんでした。kontemino(旧コンテ机)で保存した .zip を選んでください。', { ms: 6000 }); }
+}
+async function loadProject(p, states, unsaved, auds = new Map()){
+  if (playing) stopPlay();
+  if (act) cancelAct();
+  project = p; art.clear(); for (const t of thumbs.values()) URL.revokeObjectURL(t.url); thumbs.clear(); artCacheSt = null;
+  for (const q of allPanels()) art.set(q.id, states.get(q.id) || emptyArt());
+  dirtyArt.clear(); for (const q of allPanels()) dirtyArt.add(q.id);
+  unsavedFile = unsaved;
+  try { if (dbOk){ await DB.clear('images'); await DB.clear('vectors'); await DB.clear('audio'); } } catch { dbOk = false; }
+  assets.clear(); storedAudio.clear(); selClip = null;
+  setAssetsFromMeta(auds);
+  await ensureBgAll();
+  selPid = null; playhead = 0;
+  $('#title').value = project.title; $('#sampleNote').hidden = !project.sample;
+  buildTimeline(); selectPanel(project.cuts[0].panels[0].id, true); renderDetail(); fitView();
+  renderStatus(); persist();
+  decodeAllAssets();
+}
+function setAssetsFromMeta(blobs){
+  for (const m of project.audio.assets){ const b = blobs.get(m.id); if (b) assets.set(m.id, { ...m, blob: b, buf: null, peaks: null }); }
+  // drop clips whose sound file is missing
+  for (const t of project.audio.tracks) t.clips = t.clips.filter(c => assets.has(c.asset));
+}
+$('#bSave').onclick = saveProject;
+$('#bOpen').onclick = async () => {
+  if (unsavedFile){
+    const ok = await dialog({ title: 'ファイルを開きますか', body: '<p>今のコンテは「保存」でファイルに書き出していません。開くと、この端末の作業内容は開いたファイルに置き換わります。</p>', actions: [{ label: 'やめる', value: false }, { label: '開く', value: true, kind: 'primary' }] });
+    if (!ok) return;
+  }
+  $('#fileOpen').click();
+};
+$('#fileOpen').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openProjectFile(f); };
+$('#bNew').onclick = async () => {
+  const ok = await dialog({ title: '新しいコンテを始めますか', body: unsavedFile ? '<p>今のコンテはファイルに保存されていません。新規にすると、この端末の作業内容は消えます。</p>' : '<p>白紙のコンテを1カットから始めます。</p>', actions: [{ label: 'やめる', value: false }, { label: '新規作成', value: true, kind: unsavedFile ? 'danger' : 'primary' }] });
+  if (ok){ const p = blankProject(); await loadProject(p, new Map([[p.cuts[0].panels[0].id, emptyArt()]]), false); }
+};
+
+/* ---------- MP4 (H.264, 1920x1080, 24fps) ---------- */
+function muxMP4(samples, avcC, w, h, fps, audio){
+  const DELTA = 512, TS = fps * DELTA, N = samples.length;
+  const enc = new TextEncoder();
+  const u8 = (...a) => new Uint8Array(a);
+  const u16 = v => u8(v >> 8 & 255, v & 255);
+  const u32 = v => u8(v >>> 24 & 255, v >>> 16 & 255, v >>> 8 & 255, v & 255);
+  const cat = arrs => { let L = 0; for (const a of arrs) L += a.length; const o = new Uint8Array(L); let p = 0; for (const a of arrs){ o.set(a, p); p += a.length; } return o; };
+  const box = (type, ...c) => { const body = cat(c.flat(Infinity)); return cat([u32(body.length + 8), enc.encode(type), body]); };
+  const full = (type, ver, flags, ...c) => box(type, u8(ver, flags >> 16 & 255, flags >> 8 & 255, flags & 255), ...c);
+  const matrix = [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000].map(u32);
+  const sizes = samples.map(s => s.data.length);
+  const keys = []; samples.forEach((s, i) => { if (s.key) keys.push(i + 1); });
+  const pts = samples.map(s => Math.round(s.ts * fps / 1e6));
+  const needCtts = pts.some((p, i) => p !== i);
+  const durT = N * DELTA, durMs = Math.round(N * 1000 / fps);
+  const avc1 = box('avc1', u8(0, 0, 0, 0, 0, 0), u16(1), u16(0), u16(0), u32(0), u32(0), u32(0), u16(w), u16(h), u32(0x480000), u32(0x480000), u32(0), u16(1), new Uint8Array(32), u16(0x18), u16(0xffff), box('avcC', avcC));
+  // audio track pieces
+  let aSizes = [], aDurs = [], aEntry = null, aDurT = 0, aDurMs = 0;
+  if (audio){
+    const sr = audio.sampleRate, ch = audio.channels, def = audio.kind === 'aac' ? 1024 : Math.round(sr * .02);
+    aSizes = audio.samples.map(s => s.data.length);
+    aDurs = audio.samples.map(s => s.dur ? Math.max(1, Math.round(s.dur * sr / 1e6)) : def);
+    aDurT = aDurs.reduce((a, b) => a + b, 0); aDurMs = Math.round(aDurT * 1000 / sr);
+    const sampleEntry = (type, ...inner) => box(type, u8(0, 0, 0, 0, 0, 0), u16(1), u32(0), u32(0), u16(ch), u16(16), u16(0), u16(0), u32(sr * 65536 >>> 0), ...inner);
+    if (audio.kind === 'aac'){
+      // Build the AAC-LC AudioSpecificConfig ourselves. Safari's AudioEncoder hands back an esds box here instead of the
+      // config (WebKit bug 302253), which makes Apple players treat the track as silent; we only use the encoder's bytes
+      // when they are a valid AAC-LC config for the same rate and channels.
+      const fi0 = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000].indexOf(sr), fi = fi0 < 0 ? 3 : fi0;
+      const d = audio.desc;
+      const valid = d && d.length >= 2 && (d[0] >> 3) === 2 && (((d[0] & 7) << 1) | (d[1] >> 7)) === fi && ((d[1] >> 3) & 15) === ch;
+      let asc = valid ? d.slice(0, 2) : null;
+      if (!asc){ const v = (2 << 11) | (fi << 7) | (ch << 3); asc = u8(v >> 8, v & 255); }
+      const dsi = cat([u8(0x05, asc.length), asc]);
+      const dcd = cat([u8(0x04, 13 + dsi.length, 0x40, 0x15, 0, 0, 0), u32(192000), u32(192000), dsi]);
+      const sl = u8(0x06, 1, 0x02);
+      const esd = cat([u8(0x03, 3 + dcd.length + sl.length), u16(2), u8(0), dcd, sl]);
+      aEntry = sampleEntry('mp4a', full('esds', 0, 0, esd));
+    } else {
+      let pre = 312; const d = audio.desc; if (d && d.length >= 12 && String.fromCharCode(...d.slice(0, 8)) === 'OpusHead') pre = d[10] | (d[11] << 8);
+      aEntry = sampleEntry('Opus', box('dOps', u8(0, ch), u16(pre), u32(sr), u16(0), u8(0)));
+    }
+  }
+  const build = base => {
+    const offs = []; let o = base; for (const s2 of sizes){ offs.push(u32(o)); o += s2; }
+    const aOffs = []; for (const s2 of aSizes){ aOffs.push(u32(o)); o += s2; }
+    const stbl = box('stbl',
+      full('stsd', 0, 0, u32(1), avc1),
+      full('stts', 0, 0, u32(1), u32(N), u32(DELTA)),
+      needCtts ? full('ctts', 1, 0, u32(N), pts.map((p, i) => [u32(1), u32(((p - i) * DELTA) >>> 0)])) : [],
+      full('stss', 0, 0, u32(keys.length), keys.map(u32)),
+      full('stsc', 0, 0, u32(1), u32(1), u32(1), u32(1)),
+      full('stsz', 0, 0, u32(0), u32(N), sizes.map(u32)),
+      full('stco', 0, 0, u32(N), offs));
+    const minf = box('minf', full('vmhd', 0, 1, u16(0), u16(0), u16(0), u16(0)), box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))), stbl);
+    const mdia = box('mdia', full('mdhd', 0, 0, u32(0), u32(0), u32(TS), u32(durT), u16(0x55c4), u16(0)), full('hdlr', 0, 0, u32(0), enc.encode('vide'), u32(0), u32(0), u32(0), enc.encode('VideoHandler\0')), minf);
+    const tkhd = full('tkhd', 0, 3, u32(0), u32(0), u32(1), u32(0), u32(durMs), u32(0), u32(0), u16(0), u16(0), u16(0), u16(0), matrix, u32(w * 65536), u32(h * 65536));
+    const traks = [box('trak', tkhd, mdia)];
+    if (audio){
+      const runs = []; for (const d of aDurs){ const r = runs[runs.length - 1]; if (r && r[1] === d) r[0]++; else runs.push([1, d]); }
+      const M = aSizes.length;
+      const astbl = box('stbl', full('stsd', 0, 0, u32(1), aEntry), full('stts', 0, 0, u32(runs.length), runs.map(([n, d]) => [u32(n), u32(d)])),
+        full('stsc', 0, 0, u32(1), u32(1), u32(1), u32(1)), full('stsz', 0, 0, u32(0), u32(M), aSizes.map(u32)), full('stco', 0, 0, u32(M), aOffs));
+      const aminf = box('minf', full('smhd', 0, 0, u16(0), u16(0)), box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))), astbl);
+      const amdia = box('mdia', full('mdhd', 0, 0, u32(0), u32(0), u32(audio.sampleRate), u32(aDurT), u16(0x55c4), u16(0)), full('hdlr', 0, 0, u32(0), enc.encode('soun'), u32(0), u32(0), u32(0), enc.encode('SoundHandler\0')), aminf);
+      const atkhd = full('tkhd', 0, 3, u32(0), u32(0), u32(2), u32(0), u32(aDurMs), u32(0), u32(0), u16(0), u16(1), u16(0x0100), u16(0), matrix, u32(0), u32(0));
+      traks.push(box('trak', atkhd, amdia));
+    }
+    const mvhd = full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(Math.max(durMs, aDurMs)), u32(0x10000), u16(0x100), u16(0), u32(0), u32(0), matrix, u32(0), u32(0), u32(0), u32(0), u32(0), u32(0), u32(audio ? 3 : 2));
+    return box('moov', mvhd, ...traks);
+  };
+  const ftyp = box('ftyp', enc.encode('isom'), u32(512), enc.encode('isom'), enc.encode('iso2'), enc.encode('avc1'), enc.encode('mp41'));
+  const moov0 = build(0);
+  const moov = build(ftyp.length + moov0.length + 8);
+  const dataLen = sizes.reduce((a, b) => a + b, 0) + aSizes.reduce((a, b) => a + b, 0);
+  return new Blob([ftyp, moov, u32(dataLen + 8), enc.encode('mdat'), ...samples.map(s2 => s2.data), ...(audio ? audio.samples.map(s2 => s2.data) : [])], { type: 'video/mp4' });
+}
+// Mix both audio tracks for the length of the video (48 kHz stereo).
+async function mixdown(totalF){
+  const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!C) return null;
+  const sr = 48000, oc = new C(2, Math.max(1, Math.ceil(totalF / FPS * sr)), sr);
+  let any = false;
+  for (const t of project.audio.tracks){
+    if (t.mute) continue;
+    for (const c of t.clips){
+      const a = assets.get(c.asset); if (!a || !a.buf || c.start >= totalF) continue;
+      const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = a.buf; g.gain.value = c.gain; src.connect(g); g.connect(oc.destination);
+      src.start(c.start / FPS, c.offset / FPS, Math.min(c.length, totalF - c.start) / FPS); any = true;
+    }
+  }
+  return any ? await oc.startRendering() : null;
+}
+const toU8 = d => d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength));
+// AAC first (plays everywhere); Opus when the browser cannot make AAC. Returns null when neither is available.
+async function encodeAudioTrack(buf, isCancelled){
+  if (!('AudioEncoder' in window) || !('AudioData' in window)) return null;
+  const sr = buf.sampleRate, ch = Math.min(2, buf.numberOfChannels);
+  let cfg = null, kind = null;
+  for (const [k, c] of [['aac', { codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: ch, bitrate: 192000 }], ['opus', { codec: 'opus', sampleRate: sr, numberOfChannels: ch, bitrate: 160000 }]]){
+    try { const r = await AudioEncoder.isConfigSupported(c); if (r.supported){ cfg = c; kind = k; break; } } catch {}
+  }
+  if (!cfg) return null;
+  const samples = []; let desc = null, err = null;
+  const encd = new AudioEncoder({ output: (chunk, meta) => { const d = meta && meta.decoderConfig && meta.decoderConfig.description; if (d && !desc) desc = toU8(d); const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); samples.push({ data: b, ts: chunk.timestamp, dur: chunk.duration }); }, error: e => { err = e; } });
+  encd.configure(cfg);
+  const chans = []; for (let c = 0; c < ch; c++) chans.push(buf.getChannelData(c));
+  const step = Math.round(sr / 10);
+  for (let i = 0; i < buf.length; i += step){
+    if (isCancelled()) throw Object.assign(new Error('cancel'), { code: 'cancel' });
+    const n = Math.min(step, buf.length - i), data = new Float32Array(n * ch);
+    for (let c = 0; c < ch; c++) data.set(chans[c].subarray(i, i + n), c * n);
+    const a = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: ch, timestamp: Math.round(i / sr * 1e6), data });
+    encd.encode(a); a.close(); if (err) throw err;
+    if (encd.encodeQueueSize > 16) await nextFrame();
+  }
+  await encd.flush(); encd.close(); if (err) throw err;
+  return samples.length ? { kind, samples, desc, sampleRate: sr, channels: ch } : null;
+}
+async function pickEncoderConfig(){
+  if (!('VideoEncoder' in window) || !('VideoFrame' in window)) return null;
+  const base = { width: W, height: H, bitrate: 8_000_000, framerate: FPS, avc: { format: 'avc' } };
+  for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.42002a']){
+    for (const hw of ['no-preference', 'prefer-software']){
+      try { const s = await VideoEncoder.isConfigSupported({ ...base, codec, hardwareAcceleration: hw }); if (s.supported) return { ...base, codec, hardwareAcceleration: hw }; } catch {}
+    }
+  }
+  return null;
+}
+async function encodeMP4(ov, onProgress, isCancelled, withAudio){
+  const config = await pickEncoderConfig(); if (!config) throw Object.assign(new Error('codec'), { code: 'codec' });
+  if (act) cancelAct();
+  await ensureBgAll(); await ensureFonts(allText());
+  const samples = []; let desc = null, err = null;
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => {
+      const d = meta && meta.decoderConfig && meta.decoderConfig.description;
+      if (d && !desc) desc = d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength));
+      const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); samples.push({ data: b, ts: chunk.timestamp, key: chunk.type === 'key' });
+    },
+    error: e => { err = e; }
+  });
+  encoder.configure(config);
+  const cv = Object.assign(document.createElement('canvas'), { width: W, height: H }); const ctx = cv.getContext('2d');
+  const total = totalFrames(); let f = 0;
+  try {
+    for (const e of flat()){
+      for (let k = 0; k < e.p.frames; k++, f++){
+        if (isCancelled()) throw Object.assign(new Error('cancel'), { code: 'cancel' });
+        if (err) throw err;
+        if (k === 0 || ov.tc) drawFrame(ctx, e.ci, e.p, f, ov);
+        const vf = new VideoFrame(cv, { timestamp: Math.round(f * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+        encoder.encode(vf, { keyFrame: k === 0 || f % (FPS * 2) === 0 }); vf.close();
+        while (encoder.encodeQueueSize > 6) await new Promise(r => { const t = setTimeout(r, 15); encoder.addEventListener && encoder.addEventListener('dequeue', () => { clearTimeout(t); r(); }, { once: true }); });
+        if (f % 8 === 0){ onProgress(f / total * .97); await nextFrame(); }
+      }
+    }
+    await encoder.flush();
+  } finally { if (encoder.state !== 'closed') encoder.close(); }
+  if (err) throw err;
+  if (!desc || !samples.length) throw Object.assign(new Error('nodesc'), { code: 'codec' });
+  onProgress(1);
+  let audio = null, audioNote = '';
+  if (withAudio && allClips().length){
+    try {
+      await decodeAllAssets();
+      const mix = await mixdown(total);
+      if (mix){ audio = await encodeAudioTrack(mix, isCancelled); if (!audio) audioNote = 'noenc'; }
+    } catch (e) { if (e && e.code === 'cancel') throw e; audioNote = 'fail'; console.error(e); }
+  }
+  return { blob: muxMP4(samples, desc, W, H, FPS, audio), audio: audio ? audio.kind : null, audioNote };
+}
+
+/* ---------- PDF (storyboard sheets) ---------- */
+const LAYOUTS = {
+  portrait: { label: 'A4縦 · 1ページ5カット', wmm: 210, hmm: 297, rows: 5, cutW: 12, secW: 15, font: 3.2 },
+  landscape: { label: 'A4横 · 1ページ3カット', wmm: 297, hmm: 210, rows: 3, cutW: 14, secW: 22, font: 3.5 }
+};
+// One row per panel; the cut number is written on its first panel and the cut's length (秒) on its last panel.
+function renderPdfPage(L, rows, pageNo, pageCount, dpi){
+  const k = dpi / 25.4, M = 8, headH = 12, thH = 7, footH = 7;
+  const cv = Object.assign(document.createElement('canvas'), { width: Math.round(L.wmm * k), height: Math.round(L.hmm * k) });
+  const c = cv.getContext('2d'); c.scale(k, k);
+  c.fillStyle = '#fff'; c.fillRect(0, 0, L.wmm, L.hmm);
+  const availW = L.wmm - 2 * M, availH = L.hmm - 2 * M - headH - thH - footH;
+  const rowH = availH / L.rows; const picW = Math.min((rowH - 4) * 16 / 9, availW * .5); const picCol = picW + 4;
+  const textW = (availW - L.cutW - picCol - L.secW) / 2;
+  const colW = [L.cutW, picCol, textW, textW, L.secW]; const colX = [M]; for (let i = 1; i < 5; i++) colX[i] = colX[i - 1] + colW[i - 1];
+  const ink = '#18212a', soft = '#5a6876', rule = '#3a434c';
+  c.fillStyle = ink; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+  c.font = `700 5px ${UIF}`; c.fillText(project.title.trim() || '無題', M, M + 6.5, availW * .6);
+  c.font = `500 2.6px ${UIF}`; c.fillStyle = soft; c.fillText(`総尺 ${fmtSK(totalFrames())}(${fmtTC(totalFrames())})· 全${project.cuts.length}カット · 1920×1080 · 24fps`, M, M + 10.5);
+  c.textAlign = 'right'; c.fillStyle = ink; c.font = `600 4px ${MONOF}`; c.fillText(`No. ${pageNo} / ${pageCount}`, M + availW, M + 6.5);
+  const y0 = M + headH, yEnd = y0 + thH + rowH * L.rows;
+  c.fillStyle = '#eef1f4'; c.fillRect(M, y0, availW, thH);
+  c.fillStyle = ink; c.font = `700 2.9px ${UIF}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  ['CUT', '画面', 'アクションメモ', '台詞', '秒'].forEach((t, i) => c.fillText(t, colX[i] + colW[i] / 2, y0 + thH / 2 + .2));
+  c.strokeStyle = rule; c.lineWidth = .3;
+  c.strokeRect(M, y0, availW, yEnd - y0);
+  for (let i = 1; i < 5; i++){ c.beginPath(); c.moveTo(colX[i], y0); c.lineTo(colX[i], yEnd); c.stroke(); }
+  c.beginPath(); c.moveTo(M, y0 + thH); c.lineTo(M + availW, y0 + thH); c.stroke();
+  // row separators: full and firm between cuts, light (and not through the CUT / 秒 columns) between panels of one cut
+  for (let r = 1; r < L.rows; r++){
+    const y = y0 + thH + rowH * r, a = rows[r - 1], b = rows[r];
+    if (a && b && a.c === b.c){ c.save(); c.lineWidth = .15; c.setLineDash([1, .8]); c.beginPath(); c.moveTo(colX[1], y); c.lineTo(colX[4], y); c.stroke(); c.restore(); }
+    else { c.lineWidth = .3; c.beginPath(); c.moveTo(M, y); c.lineTo(M + availW, y); c.stroke(); }
+  }
+  let pageSum = 0;
+  rows.forEach((e, r) => {
+    const y = y0 + thH + rowH * r, last = e.pi === e.c.panels.length - 1;
+    if (e.pi === 0){
+      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = `600 4.6px ${MONOF}`;
+      c.fillText(String(e.ci + 1), colX[0] + colW[0] / 2, y + 7);
+    }
+    const ph = picW * 9 / 16, px = colX[1] + 2, py = y + (rowH - ph) / 2;
+    c.fillStyle = '#fff'; c.fillRect(px, py, picW, ph);
+    c.save(); c.beginPath(); c.rect(px, py, picW, ph); c.clip(); c.translate(px, py); renderArtTo(c, artOf(e.p.id), picW / W); c.restore();
+    c.lineWidth = .25; c.strokeStyle = rule; c.strokeRect(px, py, picW, ph);
+    for (const [col, text] of [[2, e.p.action], [3, e.p.dialogue]]){
+      if (!text.trim()) continue;
+      c.font = `400 ${L.font}px ${UIF}`; c.fillStyle = ink; c.textAlign = 'left'; c.textBaseline = 'top';
+      const lh = L.font * 1.5, maxW = colW[col] - 4, maxLines = Math.max(1, Math.floor((rowH - 4) / lh));
+      clipLines(c, wrapText(c, text.trim(), maxW), maxLines, maxW).forEach((l, i) => c.fillText(l, colX[col] + 2, y + 2.4 + i * lh));
+    }
+    // 秒 is written once per cut, on its last panel; the page total adds up only what is written on this page
+    const sx = colX[4] + colW[4] / 2; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    if (last){
+      const ty = e.c.panels.length > 1 ? y + rowH - 4 : y + 7.5;
+      c.fillStyle = ink; c.font = `600 ${L.secW > 16 ? 5 : 4.2}px ${MONOF}`; c.fillText(fmtSK(cutFrames(e.c)), sx, ty);
+      pageSum += cutFrames(e.c);
+    }
+  });
+  const fy = yEnd + 5;
+  c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.fillStyle = ink; c.font = `700 3.2px ${UIF}`;
+  c.fillText(`このページ計  ${fmtSK(pageSum)}`, M + availW, fy);
+  c.textAlign = 'left'; c.fillStyle = soft; c.font = `400 2.4px ${UIF}`; c.fillText(`${APP_NAME} ${APP_VERSION}`, M, fy);
+  return cv;
+}
+function pdfText(s){
+  let h = 'FEFF';
+  for (const ch of s){ const cp = ch.codePointAt(0); if (cp > 0xffff){ const v = cp - 0x10000; h += (0xD800 + (v >> 10)).toString(16).padStart(4, '0') + (0xDC00 + (v & 0x3ff)).toString(16).padStart(4, '0'); } else h += cp.toString(16).padStart(4, '0'); }
+  return `<${h.toUpperCase()}>`;
+}
+function buildPDF(pages, pw, ph, title){
+  const enc = new TextEncoder(); const parts = []; let pos = 0; const offs = [];
+  const push = d => { const u = typeof d === 'string' ? enc.encode(d) : d; parts.push(u); pos += u.length; };
+  const obj = i => { offs[i] = pos; push(`${i} 0 obj\n`); };
+  push('%PDF-1.4\n'); push(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  const n = pages.length;
+  obj(1); push('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  obj(2); push(`<< /Type /Pages /Kids [${pages.map((_, k) => `${4 + k * 3} 0 R`).join(' ')}] /Count ${n} >>\nendobj\n`);
+  obj(3); push(`<< /Title ${pdfText(title)} /Creator ${pdfText(`${APP_NAME} ${APP_VERSION}`)} >>\nendobj\n`);
+  pages.forEach((pg, k) => {
+    const po = 4 + k * 3, co = po + 1, io = po + 2;
+    obj(po); push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${io} 0 R >> /ProcSet [/PDF /ImageC] >> /Contents ${co} 0 R >>\nendobj\n`);
+    const content = `q\n${pw} 0 0 ${ph} 0 0 cm\n/Im0 Do\nQ\n`;
+    obj(co); push(`<< /Length ${content.length} >>\nstream\n${content}endstream\nendobj\n`);
+    obj(io); push(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`); push(pg.bytes); push('\nendstream\nendobj\n');
+  });
+  const size = 4 + n * 3, xref = pos;
+  let x = `xref\n0 ${size}\n0000000000 65535 f \n`; for (let i = 1; i < size; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  push(x); push(`trailer\n<< /Size ${size} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+async function makePDF(layoutKey, onProgress){
+  const L = LAYOUTS[layoutKey];
+  if (act) cancelAct();
+  await ensureBgAll(); await ensureFonts(allText());
+  const rows = flat(), pageCount = Math.ceil(rows.length / L.rows), pages = [];
+  for (let p = 0; p < pageCount; p++){
+    const cv = renderPdfPage(L, rows.slice(p * L.rows, p * L.rows + L.rows), p + 1, pageCount, 200);
+    const b = await canvasBlob(cv, 'image/jpeg', .9);
+    pages.push({ bytes: new Uint8Array(await b.arrayBuffer()), w: cv.width, h: cv.height });
+    onProgress((p + 1) / pageCount); await nextFrame();
+  }
+  const pt = mm => +(mm / 25.4 * 72).toFixed(2);
+  return buildPDF(pages, pt(L.wmm), pt(L.hmm), project.title.trim() || '絵コンテ');
+}
+
+/* ---------- export dialogs ---------- */
+function progressUI(d, label){
+  dlg.dataset.busy = '1';
+  d.querySelector('.dlg-body').innerHTML = `<p id="pgLab">${esc(label)}</p><div class="prog"><i id="pgBar"></i></div>`;
+  return p => { const b = $('#pgBar'); if (b) b.style.width = Math.round(p * 100) + '%'; };
+}
+function finishDlg(){ delete dlg.dataset.busy; if (dlg.open) dlg.close(); }
+$('#bPdf').onclick = () => {
+  const body = `<div class="opts">${Object.entries(LAYOUTS).map(([k, L], i) => `<label class="opt"><input type="radio" name="lay" value="${k}" ${i === 0 ? 'checked' : ''}><span><b>${L.label}</b><small>${k === 'portrait' ? 'アニメ制作で一般的な縦型の用紙' : '絵を大きく見せたいとき'}</small></span></label>`).join('')}</div><p class="spec">CUT · 画面 · アクションメモ · 台詞 · 秒 の5列 / 全${project.cuts.length}カット・${allPanels().length}パネル(1パネル1行)</p>`;
+  dialog({ title: 'PDFで出力', body, actions: [
+    { label: 'やめる', value: null },
+    { label: '出力する', kind: 'primary', run: async btn => {
+      const key = dlg.querySelector('input[name="lay"]:checked').value;
+      for (const b of dlg.querySelectorAll('.dlg-act button')) b.disabled = true;
+      const prog = progressUI(dlg, 'ページを作成しています…');
+      try { const blob = await makePDF(key, prog); finishDlg(); const ok = await offerFile(`${baseName()}.pdf`, blob); if (ok) toast('PDFを書き出しました'); }
+      catch (e) { finishDlg(); toast('PDFを作成できませんでした。もう一度お試しください。'); console.error(e); }
+    } }
+  ]});
+};
+$('#bMp4').onclick = async () => {
+  const ov = project.overlay;
+  const items = [['cut', 'カット番号', '左上に C-001 の形式'], ['tc', 'タイムコード', '右上に 分:秒+コマ'], ['action', 'アクションメモ', '左上の白いボックス'], ['dialogue', '台詞', '画面下に字幕として']];
+  const hasA = allClips().length > 0;
+  const body = `<p class="spec">1920×1080 · 24fps · H.264 · 総尺 ${fmtTC(totalFrames())}</p><div class="opts">${items.map(([k, t, s]) => `<label class="opt"><input type="checkbox" data-ov="${k}" ${ov[k] ? 'checked' : ''}><span><b>${t}</b><small>${s}</small></span></label>`).join('')}${hasA ? `<label class="opt"><input type="checkbox" id="mp4Audio" checked><span><b>音声を含める</b><small>A1・A2をミックスして書き出し(ミュートしたトラックは除く)</small></span></label>` : ''}</div><p style="color:var(--mute)">表示の設定はプレビュー再生にも使われます。</p>`;
+  let cancelled = false;
+  await dialog({ title: 'MP4で出力', body, actions: [
+    { label: 'やめる', run: () => { if (dlg.dataset.busy){ cancelled = true; } else dlg.close(); } },
+    { label: '書き出す', kind: 'primary', run: async btn => {
+      for (const i of dlg.querySelectorAll('[data-ov]')) project.overlay[i.dataset.ov] = i.checked;
+      const withAudio = !!(dlg.querySelector('#mp4Audio') || {}).checked;
+      changed(); btn.disabled = true; dlg.querySelector('.dlg-act button').textContent = '中止';
+      const prog = progressUI(dlg, '動画を書き出しています…');
+      try {
+        const r = await encodeMP4(project.overlay, prog, () => cancelled, withAudio);
+        finishDlg();
+        const ok = await offerFile(`${baseName()}.mp4`, r.blob);
+        if (ok) toast(r.audioNote === 'noenc' ? 'このブラウザでは音声を書き出せないため、映像のみのMP4にしました。' : r.audioNote === 'fail' ? '音声の書き出しに失敗したため、映像のみのMP4にしました。' : 'MP4を書き出しました', { ms: r.audioNote ? 7000 : 3500 });
+      } catch (e) {
+        finishDlg();
+        if (e && e.code === 'cancel') toast('書き出しを中止しました');
+        else if (e && e.code === 'codec') toast('このブラウザは動画書き出しに対応していません。Chrome・Edge・最新のSafariで開いてください。', { ms: 7000 });
+        else { toast('動画を書き出せませんでした。もう一度お試しください。'); console.error(e); }
+      }
+    } }
+  ]});
+};
+
+/* ---------- sample project (vector) ---------- */
+function rng(seed){ return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+const INK = '#1b1f24', GRAY = '#5c636b', LGRAY = '#c4c9cf', BLUE = '#3f8fd8', RED = '#d6453d';
+function sampleArt(spec){
+  const st = emptyArt(); const R = rng(spec.seed);
+  const mk = (pts, color, size, layer) => {
+    const dense = []; const jit = layer === 'fill' ? 1.2 : 2.2;
+    for (let i = 0; i < pts.length - 1; i++){
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1]; const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 14));
+      for (let k = 0; k < n; k++){ const t = k / n; dense.push([x0 + (x1 - x0) * t + (R() - .5) * jit, y0 + (y1 - y0) * t + (R() - .5) * jit]); }
+    }
+    dense.push(pts[pts.length - 1]);
+    const L = dense.length, p = new Float32Array(L * 3);
+    dense.forEach(([x, y], i) => { const s = Math.sin(Math.PI * (i + .5) / L); p[3 * i] = x; p[3 * i + 1] = y; p[3 * i + 2] = size / 2 * (layer === 'fill' ? .75 + .25 * s : .35 + .65 * s); });
+    st[layer].push({ c: color, p });
+  };
+  const stroke = (pts, color = INK, size = 5) => mk(pts, color, size, 'line');
+  const fill = (pts, color = LGRAY, size = 40) => mk(pts, color, size, 'fill');
+  const circle = (cx, cy, r, color, size, a0 = -1.6, sweep = 6.5) => { const p = []; for (let i = 0; i <= 40; i++){ const a = a0 + sweep * i / 40; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } stroke(p, color, size); };
+  spec.draw({ stroke, fill, circle });
+  return st;
+}
+const SAMPLE_FACE = { frames: 24, action: 'ミナの顔アップ。決意の表情。', dialogue: 'ミナ「……今日だ。」', seed: 29, draw: ({ stroke, fill, circle }) => {
+    fill([[720, 340], [960, 260], [1200, 340]], GRAY, 60);
+    circle(960, 560, 330, INK, 7);
+    stroke([[640, 520], [700, 300], [960, 200], [1220, 300], [1280, 520]], INK, 7);
+    stroke([[800, 600], [880, 590]], INK, 8); stroke([[1040, 590], [1120, 600]], INK, 8);
+    stroke([[790, 560], [890, 545]], INK, 4); stroke([[1030, 545], [1130, 560]], INK, 4);
+    stroke([[930, 790], [990, 792]], INK, 5);
+    stroke([[400, 900], [520, 860]], BLUE, 3); stroke([[1400, 860], [1520, 900]], BLUE, 3);
+  } };
+const SAMPLE = [
+  { frames: 96, action: '朝。坂の多い港町を見下ろす。\nカメラ ゆっくり右へPAN。\n(SE)遠くで汽笛', dialogue: '', seed: 11, draw: ({ stroke, fill, circle }) => {
+    fill([[40, 700], [600, 650], [1200, 690], [1880, 640]], LGRAY, 46);
+    stroke([[0, 640], [260, 470], [430, 590], [700, 380], [980, 620], [1240, 450], [1500, 600], [1920, 520]], INK, 6);
+    stroke([[0, 760], [1920, 735]], GRAY, 4);
+    circle(1560, 230, 74, INK, 5);
+    for (let k = 0; k < 8; k++){ const x = 150 + k * 205, y = 860 - (k % 3) * 34; fill([[x + 18, y - 20], [x + 122, y - 20]], LGRAY, 30); stroke([[x, y], [x, y - 90], [x + 70, y - 140], [x + 140, y - 90], [x + 140, y], [x, y]], INK, 4); stroke([[x + 50, y], [x + 50, y - 46], [x + 88, y - 46], [x + 88, y]], GRAY, 3); }
+    stroke([[300, 160], [330, 185], [360, 160]], INK, 3); stroke([[420, 210], [445, 230], [470, 208]], INK, 3);
+    stroke([[700, 1000], [1180, 1000]], RED, 7); stroke([[1180, 1000], [1130, 970]], RED, 7); stroke([[1180, 1000], [1130, 1030]], RED, 7);
+  } },
+  { frames: 36, action: 'ミナ、窓辺で振り返る。', dialogue: '', seed: 23, extra: SAMPLE_FACE, draw: ({ stroke, fill, circle }) => {
+    fill([[1360, 360], [1520, 160]], LGRAY, 40); fill([[1600, 380], [1780, 150]], LGRAY, 40); fill([[1360, 680], [1520, 460]], LGRAY, 40);
+    fill([[800, 300], [930, 250], [1060, 295]], GRAY, 44);
+    stroke([[1300, 110], [1820, 110], [1820, 720], [1300, 720], [1300, 110]], GRAY, 5); stroke([[1560, 110], [1560, 720]], GRAY, 4); stroke([[1300, 410], [1820, 410]], GRAY, 4);
+    circle(930, 420, 165, INK, 6);
+    stroke([[770, 430], [790, 290], [930, 230], [1070, 280], [1100, 430]], INK, 6);
+    stroke([[860, 260], [840, 360]], INK, 4); stroke([[930, 245], [925, 350]], INK, 4); stroke([[1000, 255], [1015, 355]], INK, 4);
+    stroke([[870, 440], [905, 436]], INK, 5); stroke([[965, 436], [1000, 440]], INK, 5); stroke([[920, 520], [945, 522]], INK, 4);
+    stroke([[880, 585], [870, 680]], INK, 5); stroke([[990, 585], [1000, 680]], INK, 5);
+    stroke([[560, 1080], [640, 790], [870, 690]], INK, 6); stroke([[1300, 1080], [1230, 790], [1000, 690]], INK, 6);
+    stroke([[640, 860], [700, 1080]], BLUE, 3); stroke([[1230, 860], [1180, 1080]], BLUE, 3);
+  } },
+  { frames: 36, action: '鞄の肩ひもをぎゅっとつかむ手のアップ。', dialogue: '', seed: 37, draw: ({ stroke, fill, circle }) => {
+    fill([[330, 0], [930, 450], [1760, 1080]], LGRAY, 70);
+    stroke([[260, 0], [880, 470], [1700, 1080]], INK, 6); stroke([[390, 0], [980, 430], [1820, 1080]], INK, 6);
+    for (let k = 0; k < 4; k++){ circle(820 + k * 78, 420 + k * 62, 52, INK, 6, 2.0, 4.6); }
+    stroke([[700, 380], [600, 560], [640, 760], [820, 840]], INK, 6);
+    for (let k = 0; k < 6; k++){ stroke([[150 + k * 60, 760 + k * 40], [430 + k * 60, 760 + k * 40]], GRAY, 3); }
+  } },
+  { frames: 84, action: 'ミナ、坂道を駆け下りていく。カメラFIX。', dialogue: '母(OFF)「いってらっしゃい!」', seed: 51, draw: ({ stroke, fill, circle }) => {
+    fill([[420, 1060], [940, 470]], LGRAY, 60); fill([[1500, 1060], [980, 470]], LGRAY, 60);
+    stroke([[160, 1080], [930, 430]], INK, 6); stroke([[1760, 1080], [990, 430]], INK, 6);
+    for (let k = 0; k < 6; k++){ const t = k / 6, y = 1060 - t * 600, x = 960; const L = 60 * (1 - t) + 6; stroke([[x, y], [x, y - L]], GRAY, 5 - t * 3); }
+    stroke([[0, 380], [600, 470], [930, 430]], GRAY, 4); stroke([[990, 430], [1300, 460], [1920, 360]], GRAY, 4);
+    circle(1080, 600, 22, INK, 4); stroke([[1080, 622], [1076, 690]], INK, 4); stroke([[1076, 690], [1056, 740]], INK, 4); stroke([[1076, 690], [1100, 735]], INK, 4);
+    stroke([[1078, 645], [1050, 668]], INK, 4); stroke([[1078, 645], [1108, 660]], INK, 4);
+    stroke([[1180, 560], [1240, 600]], BLUE, 3); stroke([[1190, 640], [1250, 650]], BLUE, 3);
+  } }
+];
+function buildSample(){
+  const p = blankProject(); p.title = 'サンプル 朝のシーン'; p.sample = true; p.cuts = []; const states = new Map();
+  for (const s of SAMPLE){
+    const panels = [s, ...(s.extra ? [s.extra] : [])].map(q => { const pn = { id: uid(), frames: q.frames, action: q.action, dialogue: q.dialogue }; states.set(pn.id, sampleArt(q)); return pn; });
+    p.cuts.push({ id: uid(), panels });
+  }
+  return { p, states };
+}
+
+/* ---------- boot ---------- */
+(async function boot(){
+  $('#appVer').textContent = APP_VERSION;
+  renderTools(); layoutPaper(); resK = wantedRes();
+  let loaded = false, migrated = false;
+  try {
+    const raw = await DB.get('meta', 'project');
+    if (raw){
+      const parsed = JSON.parse(raw); migrated = parsed.version !== 3; const p = normalize(parsed); p.sample = parsed.sample === true;
+      const vKeys = new Set(await DB.keys('vectors')), iKeys = new Set(await DB.keys('images'));
+      for (const c of p.cuts.flatMap(cc => cc.panels)){
+        const st = emptyArt();
+        if (vKeys.has(c.id)){ const v = await DB.get('vectors', c.id); if (v){ const fromDb = s => { const o = { c: s.c, p: s.p instanceof Float32Array ? s.p : Float32Array.from(s.p) }; if (s.g) o.g = s.g; return o; }; st.line = (v.line || []).map(fromDb); st.fill = (v.fill || []).map(fromDb); } }
+        if (iKeys.has(c.id)){ const b = await DB.get('images', c.id); if (b) st.bg = b; }
+        art.set(c.id, st);
+      }
+      const live = new Set(p.cuts.flatMap(c => c.panels.map(q => q.id)));
+      for (const k of [...vKeys]) if (!live.has(k)) DB.del('vectors', k).catch(() => {});
+      for (const k of [...iKeys]) if (!live.has(k)) DB.del('images', k).catch(() => {});
+      project = p; unsavedFile = !!(await DB.get('meta', 'unsavedFile')); loaded = true;
+      const aBlobs = new Map(); for (const k of await DB.keys('audio')){ const b2 = await DB.get('audio', k); if (b2){ aBlobs.set(k, b2); storedAudio.add(k); } }
+      setAssetsFromMeta(aBlobs);
+    }
+  } catch (e) { dbOk = false; }
+  if (!loaded){
+    const { p, states } = buildSample();
+    project = p; for (const [k, v] of states){ art.set(k, v); dirtyArt.add(k); }
+    unsavedFile = false;
+  }
+  await ensureBgAll();
+  $('#title').value = project.title; $('#sampleNote').hidden = !project.sample;
+  buildTimeline(); selectPanel(project.cuts[0].panels[0].id, true); renderDetail(); renderStatus(); renderUndo();
+  if (!loaded || migrated) persist();
+  decodeAllAssets();
+  if (!dbOk) toast('この端末への自動保存ができません。作業内容は「保存」でファイルに残してください。', { ms: 7000 });
+  new ResizeObserver(() => layoutTimeline()).observe(tlScroll);
+})();
+</script>
+</body></html>
