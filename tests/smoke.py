@@ -1,6 +1,7 @@
 """Smoke test for apps/board (Playwright + Chromium, headless).
 
     python3 tests/smoke.py
+    (別のChromiumを使うときは環境変数 CHROMIUM_PATH にパスを指定)
 
 Loads the sample project, draws, edits panels, adds audio, exports PDF/MP4/zip and reopens the zip.
 Exits non-zero on failure. Checks the MP4 with ffprobe when it is installed.
@@ -25,7 +26,7 @@ async def main():
     tmp = Path(tempfile.mkdtemp(prefix='kontemino-'))
     tone(tmp / 'a.wav', 440, 1.5)
     async with async_playwright() as p:
-        b = await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
+        b = await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'], executable_path=os.environ.get('CHROMIUM_PATH') or None)
         page = await (await b.new_context(viewport={'width': 1440, 'height': 900}, accept_downloads=True)).new_page()
         errs = []
         page.on('pageerror', lambda e: errs.append(str(e)))
@@ -46,6 +47,39 @@ async def main():
         # split / merge
         await page.click('#cSplit'); n1 = await ev('project.cuts.length'); await page.click('#cMerge')
         check('split + merge', n1 == await ev('project.cuts.length') + 1)
+        # camera work: a taller paper, keys by dragging the frame, key timing on the timeline, split/merge keep the motion
+        await page.click('#pAdd'); await page.wait_for_timeout(200)
+        await page.click('#tPaper'); await page.wait_for_selector('dialog[open]')
+        await page.select_option('dialog select[data-k="up"]', '1'); await page.click('dialog .btn.primary'); await page.wait_for_timeout(300)
+        check('paper enlarged', await ev('JSON.stringify(curPanel().paper)') == '{"x":0,"y":-1080,"w":1920,"h":2160}')
+        await page.keyboard.press('c')
+        async def stage_pt(expr):
+            return await ev(f"(() => {{ const m = paperMap(), h = camHandles(camCtx().cam, m), r = stage.getBoundingClientRect(), q = {expr}; return [q[0] + r.left, q[1] + r.top]; }})()")
+        async def drag(a, b):
+            await page.mouse.move(*a); await page.mouse.down(); await page.mouse.move(*b, steps=8); await page.mouse.up(); await page.wait_for_timeout(100)
+        c0 = await stage_pt('[m.ox + camCtx().cam.x * m.sc, m.oy + camCtx().cam.y * m.sc]')
+        await drag(c0, (c0[0], c0[1] - 60))
+        check('camera key by moving the frame', await ev('camKeys(loc(selPid).c).length') == 1 and await ev('camKeys(loc(selPid).c)[0].y') < 500)
+        await ev('seekCut(loc(selPid).c, 71)')
+        k = await stage_pt('h.corners[2]'); cc = await stage_pt('[m.ox + camCtx().cam.x * m.sc, m.oy + camCtx().cam.y * m.sc]')
+        await drag(k, ((k[0] + cc[0]) / 2, (k[1] + cc[1]) / 2))
+        keys = await ev('camKeys(loc(selPid).c)')
+        check('second key zooms in', len(keys) == 2 and keys[1]['f'] == 71 and keys[1]['s'] < .8, str(keys))
+        check('auto label', 'T.U' in await ev('camLabel(...camKeys(loc(selPid).c))'))
+        await page.keyboard.press('Control+z'); n_undo = await ev('camKeys(loc(selPid).c).length')
+        await page.keyboard.press('Control+Shift+z'); n_redo = await ev('camKeys(loc(selPid).c).length')
+        check('camera undo / redo', n_undo == 1 and n_redo == 2)
+        await ev("document.querySelectorAll('.toast').forEach(t => t.remove())")
+        mk = page.locator('.blk.is-sel .ckey[data-k="1"]'); mb = await mk.bounding_box()
+        await drag((mb['x'] + mb['width'] / 2, mb['y'] + mb['height'] / 2), (mb['x'] + mb['width'] / 2 - pps * .5, mb['y'] + mb['height'] / 2))
+        check('key moved on the timeline', await ev('camKeys(loc(selPid).c)[1].f') == 59, str(await ev('camKeys(loc(selPid).c)[1].f')))
+        await page.click('#nAfter'); await ev('setKeyAt(loc(selPid).c, 130, { x: 600, y: 300, s: .6, r: 10 })')
+        probe = '(() => { const c = loc(selPid).c, s = cutStartF(loc(selPid).ci); return JSON.stringify([10, 59, 80, 100, 130].map(f => { const e = at(s + f), q = camAt(e.c, s + f - cutStartF(e.ci)); return [q.x, q.y, q.s, q.r].map(v => Math.round(v * 10) / 10); })); })()'
+        before_cam = await ev(probe)
+        await page.click('#cSplit'); n_split = await ev('project.cuts.length')
+        await page.click('#cMerge'); await ev('selectPanel(loc(selPid).c.panels[0].id, true)')
+        check('split / merge keep the camera motion', before_cam == await ev(probe), before_cam + ' / ' + await ev(probe))
+        await page.keyboard.press('b')
         # audio
         await page.set_input_files('#fileAudio', str(tmp / 'a.wav'))
         await page.wait_for_function('allClips().length === 1 && [...assets.values()].every(a => a.buf)')
@@ -66,7 +100,7 @@ async def main():
             total = await ev('totalFrames()')
             check('mp4 frames = total', f'video,{total}' in out, out.strip().replace('\n', ' '))
             check('mp4 has audio', 'audio' in out)
-        sig = 'JSON.stringify([project.cuts.map(c => c.panels.map(p => [p.frames, artOf(p.id).line.length])), allClips().map(x => [x.c.start, x.c.length])])'
+        sig = 'JSON.stringify([project.cuts.map(c => [c.camera || null, c.panels.map(p => [p.frames, artOf(p.id).line.length, p.paper || null])]), allClips().map(x => [x.c.start, x.c.length])])'
         before = await ev(sig)
         z = await download('#bSave', 'project.zip')
         await page.click('#bNew'); await page.click('dialog .btn:nth-child(2)'); await page.wait_for_timeout(300)
