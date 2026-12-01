@@ -109,6 +109,17 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .fld{display:flex;flex-direction:column;gap:6px}
 .fld>label,.fld>.lab{font-size:12px;font-weight:700;letter-spacing:.04em;display:flex;justify-content:space-between;align-items:baseline}
 .fld small{font-weight:400;color:var(--mute)}
+.scn{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.scn td{padding:3px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+.scn td.n{text-align:right;font-family:var(--f-num)}
+.scn tr.row{cursor:pointer}
+.scn tr.row.is-cur td{background:var(--red-soft)}
+.scn tr.row.is-cur td:first-child{box-shadow:inset 3px 0 0 var(--red)}
+.scn input{width:100%;min-width:5em;box-sizing:border-box;border:1px solid transparent;border-radius:5px;background:transparent;padding:3px 5px;font:inherit;color:inherit}
+.scn input:hover{border-color:var(--line)}
+.scn input:focus{border-color:var(--blue);background:var(--raise);outline:none}
+.scn tfoot td{border-bottom:0;border-top:2px solid var(--ink);font-weight:700;padding-top:6px}
+.btn.on{background:var(--red-soft);color:var(--red);border-color:var(--red)}
 textarea{width:100%;min-height:88px;resize:vertical;border:1px solid var(--line);border-radius:7px;background:var(--raise);padding:8px 10px;line-height:1.6;box-sizing:border-box}
 textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 
@@ -149,6 +160,13 @@ textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .blk-top{display:flex;justify-content:space-between;gap:4px;padding:3px 6px 2px;font:600 11px var(--f-num);white-space:nowrap;overflow:hidden}
 .blk-np{color:var(--mute);font-weight:500}
 .blk-dur{color:var(--red)}
+.blk.is-scene{border:2px solid var(--red)}
+.blk.is-scene.is-sel{border-color:var(--red);box-shadow:inset 0 0 0 2px var(--blue)}
+.blk.is-scene .blk-top{padding-top:2px}
+.blk.is-scene .pnl{top:18px}
+.blk-sc{color:#fff;background:var(--red);border-radius:3px;padding:0 4px;margin-right:4px;font-weight:700}
+.blk-sc:empty{display:none}
+#cutInfo,#panelInfo{white-space:nowrap}
 .pnl{position:absolute;top:19px;bottom:0;box-sizing:border-box}
 .pnl+.pnl{border-left:1px dashed var(--mute)}
 .blk-th{position:absolute;top:0;left:3px;right:3px;bottom:3px;background:#fff;border-radius:3px;overflow:hidden}
@@ -253,7 +271,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <div class="selbar clipbar" id="clipBar" hidden><span id="clipName">音声</span><label class="size">音量<input id="clipGain" type="range" min="0" max="200" value="100"></label><output id="clipGainOut">100%</output><button class="btn danger" id="clipDel" type="button" title="この音声クリップを削除 (Delete)">削除</button><button class="btn" id="clipNone" type="button">閉じる</button></div>
       <div class="selbar cambar" id="camBar" hidden><span id="camInfo" title="枠をドラッグで移動・角で拡大縮小・上の丸いつまみで回転(Shiftで15°ごと)。動かした時点にキーが打たれます。枠の外をドラッグすると紙が動きます">0+0</span><button class="btn" id="camKey" type="button" title="今の枠をこの時点のキーにする(止めにも使う)">◆ キー</button><button class="btn" id="camDelKey" type="button" title="この時点のキーを削除 (Delete)">キー削除</button><label class="chk" title="動き始めと終わりをゆっくりにする"><input type="checkbox" id="camEase">フェアリング</label><input type="text" id="camLabel" placeholder="表記(自動)" title="PDFに書く表記。空欄なら動きから自動(PAN・T.U・T.B・ROLL)" maxlength="20" autocomplete="off"><button class="btn danger" id="camClear" type="button" title="このカットのカメラワークを消す">消す</button></div>
       <div class="selbar cambar editbar" id="panelBar" role="toolbar" aria-label="パネル" hidden><span id="panelInfo">パネル 1-1</span><button class="btn" id="nBefore" type="button" title="選んでいるパネルの前に白紙のパネルを追加">＋ 前に追加</button><button class="btn" id="nAfter" type="button" title="選んでいるパネルの後に白紙のパネルを追加">＋ 後に追加</button><button class="btn" id="nDup" type="button" title="選んでいるパネルを複製して後に追加">複製</button><button class="btn" id="nLeft" type="button" title="カットの中で前へ移動">← 前へ移動</button><button class="btn" id="nRight" type="button" title="カットの中で後へ移動">後へ移動 →</button><button class="btn danger" id="nDel" type="button" title="選んでいるパネルを削除">削除</button></div>
-      <div class="selbar cambar editbar" id="cutBar" role="toolbar" aria-label="カット" hidden><span id="cutInfo">CUT 1</span><button class="btn" id="cBefore" type="button" title="このカットの前に新しいカットを追加">＋ 前に追加</button><button class="btn" id="cAfter" type="button" title="このカットの後に新しいカットを追加">＋ 後に追加</button><button class="btn" id="cLeft" type="button">← 前へ移動</button><button class="btn" id="cRight" type="button">後へ移動 →</button><button class="btn" id="cSplit" type="button" title="選んでいるパネルから後ろを新しいカットにする">ここで分割</button><button class="btn" id="cMerge" type="button" title="このカットのパネルを前のカットの後ろにつなげる">前のカットと結合</button><button class="btn danger" id="cDel" type="button">カットを削除</button></div>
+      <div class="selbar cambar editbar" id="cutBar" role="toolbar" aria-label="カット" hidden><span id="cutInfo">CUT 1</span><button class="btn" id="cScene" type="button" aria-pressed="false" title="このカットからを新しいシーンにする(最初のカットは常にシーンの始まり)">シーンの始まり</button><button class="btn" id="cBefore" type="button" title="このカットの前に新しいカットを追加">＋ 前に追加</button><button class="btn" id="cAfter" type="button" title="このカットの後に新しいカットを追加">＋ 後に追加</button><button class="btn" id="cLeft" type="button">← 前へ移動</button><button class="btn" id="cRight" type="button">後へ移動 →</button><button class="btn" id="cSplit" type="button" title="選んでいるパネルから後ろを新しいカットにする">ここで分割</button><button class="btn" id="cMerge" type="button" title="このカットのパネルを前のカットの後ろにつなげる">前のカットと結合</button><button class="btn danger" id="cDel" type="button">カットを削除</button></div>
       <div class="stage-hint" id="stageHint">ホイールで移動 · Ctrl+ホイールで拡大 · Alt+ドラッグか中ボタンで紙を動かす</div>
       <div class="cut-tag" id="cutTag" aria-live="polite">1-1 (3+0)</div>
       <div class="play-tag" id="playTag" hidden>PLAY</div>
@@ -293,6 +311,10 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <label for="inDialogue">台詞</label>
       <textarea id="inDialogue" rows="4" placeholder="例:ミナ「……今日だ。」"></textarea>
     </div>
+    <div class="fld">
+      <span class="lab">シーン <small>名前をクリックして変更</small></span>
+      <table class="scn" id="scnTable"><tbody id="scnBody"></tbody><tfoot><tr><td></td><td class="n" id="scnCuts"></td><td class="n" id="scnDur"></td></tr></tfoot></table>
+    </div>
   </aside>
 </div>
 
@@ -304,7 +326,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.8.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.9.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -337,10 +359,33 @@ const blankPanel = (frames = 72) => ({ id: uid(), frames, action: '', dialogue: 
 const blankCut = () => ({ id: uid(), panels: [blankPanel()] });
 const blankAudio = () => ({ tracks: [{ mute: false, clips: [] }, { mute: false, clips: [] }], assets: [] });
 function blankProject(){
+  const c0 = blankCut(); c0.scene = { name: '' };
   return { app: 'konte-desk', version: 4, title: '', fps: FPS, width: W, height: H,
     overlay: { cut: true, tc: true, dialogue: true, action: true },
-    cuts: [blankCut()], audio: blankAudio() };
+    cuts: [c0], audio: blankAudio() };
 }
+/* Scenes: a cut with `scene: {name}` starts a scene that runs until the next such cut. The first cut always starts one.
+   fixScenes() keeps that true after any change to the cut order: when the first cut changes, the scene moves to the new first cut
+   (unless it already starts one), so moving or deleting the first cut keeps the scene's name at the top. */
+let firstCut = null;
+function fixScenes(){
+  const c0 = project.cuts[0];
+  if (c0 && !c0.scene){
+    if (firstCut && firstCut !== c0 && firstCut.scene){ c0.scene = firstCut.scene; delete firstCut.scene; }
+    else c0.scene = { name: '' };
+  }
+  firstCut = c0;
+}
+function scenes(){
+  const out = [];
+  project.cuts.forEach((c, ci) => {
+    if (ci === 0 || c.scene) out.push({ cut: c, ci, name: c.scene ? c.scene.name : '', cuts: 0, frames: 0 });
+    const s = out[out.length - 1]; s.cuts++; s.frames += cutFrames(c);
+  });
+  return out;
+}
+const sceneLabel = (s, i) => s.name || `シーン${i + 1}`;
+const fmtSecK = f => `${Math.floor(f / FPS)}秒${f % FPS}コマ`;
 /* Audio: project.audio.tracks[t].clips = [{id, asset, start, offset, length, gain}] in frames (24fps).
    start = position on the timeline, offset = frames trimmed from the head of the source, length = frames used.
    Sound files live in `assets` (id -> {id, name, type, ext, blob, buf, peaks, dur}); project.audio.assets keeps their names for saving. */
@@ -1434,7 +1479,7 @@ const tlScroll = $('#tlScroll'), tlInner = $('#tlInner'), track = $('#track'), r
 const PADL = 12;
 const fx = f => PADL + f / FPS * pps;
 function buildTimeline(){
-  track.innerHTML = project.cuts.map((c, ci) => `<div class="blk" data-cut="${c.id}" title="CUT ${ci + 1}"><div class="blk-top"><span><span class="blk-no">${ci + 1}</span> <span class="blk-np"></span></span><span class="blk-dur"></span></div>` +
+  track.innerHTML = project.cuts.map((c, ci) => `<div class="blk" data-cut="${c.id}" title="CUT ${ci + 1}"><div class="blk-top"><span><span class="blk-sc"></span><span class="blk-no">${ci + 1}</span> <span class="blk-np"></span></span><span class="blk-dur"></span></div>` +
     c.panels.map(p => { const url = thumbFresh(p.id) ? thumbs.get(p.id).url : '';
       return `<div class="pnl" data-id="${p.id}"><div class="blk-th">${url ? `<img alt="" src="${url}">` : ''}</div><div class="blk-h" data-h="1" title="ドラッグで尺を調整(6コマ単位)"></div></div>`; }).join('') + `<div class="ckeys"></div></div>`
   ).join('');
@@ -1445,12 +1490,15 @@ function layoutTimeline(){
   const total = totalFrames();
   const width = Math.max(fx(Math.max(total, audioEnd())) + 80, tlScroll.clientWidth);
   tlInner.style.width = width + 'px';
-  const blks = track.querySelectorAll('.blk'); let s = 0;
+  const blks = track.querySelectorAll('.blk'); let s = 0, scIdx = 0;
   project.cuts.forEach((c, ci) => {
     const b = blks[ci]; if (!b) return; const cf = cutFrames(c);
     b.style.left = fx(s) + 'px'; b.style.width = Math.max(8, cf / FPS * pps - 2) + 'px';
     b.querySelector('.blk-dur').textContent = fmtSK(cf); b.querySelector('.blk-no').textContent = ci + 1;
     b.querySelector('.blk-np').textContent = c.panels.length > 1 ? `${c.panels.length}P` : '';
+    const isSc = ci === 0 || !!c.scene; b.classList.toggle('is-scene', isSc);
+    b.querySelector('.blk-sc').textContent = isSc ? sceneLabel(c.scene || { name: '' }, scIdx++) : '';
+    b.title = `CUT ${ci + 1}` + (isSc ? `(${b.querySelector('.blk-sc').textContent} の始まり)` : '');
     const ps = b.querySelectorAll('.pnl'); let o = 0;
     c.panels.forEach((p, pi) => { const el = ps[pi]; if (!el) return; el.style.left = (o / FPS * pps) + 'px'; el.style.width = Math.max(4, p.frames / FPS * pps) + 'px'; o += p.frames; });
     const kb = b.querySelector('.ckeys');
@@ -1467,7 +1515,7 @@ function layoutTimeline(){
     if (pps >= 48) for (let q = 1; q < 4; q++) html += `<div class="tick sub" style="left:${PADL + (s2 + q / 4) * pps}px"></div>`;
   }
   ruler.innerHTML = html;
-  layoutAudio(); placePlayhead(); renderTransport();
+  layoutAudio(); placePlayhead(); renderTransport(); renderScenes();
 }
 function placePlayhead(follow){
   const x = fx(playhead); phEl.style.left = x + 'px';
@@ -1712,6 +1760,43 @@ function renderDetail(){
   $('#cLeft').disabled = ci === 0; $('#cRight').disabled = ci === project.cuts.length - 1;
   $('#cSplit').disabled = pi === 0; $('#cMerge').disabled = ci === 0;
   $('#panelInfo').textContent = `パネル ${ci + 1}-${pi + 1}`; $('#cutInfo').textContent = `CUT ${ci + 1}`;
+  const scOn = ci === 0 || !!c.scene; $('#cScene').setAttribute('aria-pressed', scOn); $('#cScene').classList.toggle('on', scOn); $('#cScene').disabled = ci === 0;
+  renderScenes();
+}
+// Scene table in the sheet: one row per scene (name editable), cut count and length, and the total at the bottom.
+function renderScenes(){
+  const body = $('#scnBody'); if (!body) return;
+  const list = scenes(), L = loc(selPid), cur = L ? list.findLastIndex(s => s.ci <= L.ci) : -1;
+  const ae = document.activeElement, editing = ae && ae.closest && ae.closest('#scnBody') ? ae.dataset.cut : null;
+  const sig = list.map(s => s.cut.id).join(',');
+  if (body.dataset.sig !== sig){
+    body.innerHTML = list.map(s => `<tr class="row" data-cut="${s.cut.id}"><td><input type="text" maxlength="40" autocomplete="off" data-cut="${s.cut.id}" aria-label="シーン名"></td><td class="n"></td><td class="n"></td></tr>`).join('');
+    body.dataset.sig = sig;
+  }
+  [...body.rows].forEach((tr, i) => {
+    const s = list[i], inp = tr.querySelector('input');
+    if (editing !== s.cut.id) inp.value = s.name;
+    inp.placeholder = `シーン${i + 1}`;
+    tr.cells[1].textContent = `${s.cuts}カット`; tr.cells[2].textContent = fmtSecK(s.frames);
+    tr.classList.toggle('is-cur', i === cur);
+  });
+  $('#scnCuts').textContent = `${project.cuts.length}カット`; $('#scnDur').textContent = fmtSecK(totalFrames());
+}
+$('#scnBody').addEventListener('input', e => {
+  const c = e.target.dataset.cut && project.cuts.find(x => x.id === e.target.dataset.cut); if (!c) return;
+  if (!c.scene) c.scene = { name: '' };
+  c.scene.name = e.target.value.slice(0, 40); changed(); layoutTimeline();
+});
+$('#scnBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
+$('#scnBody').addEventListener('click', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const tr = e.target.closest('tr.row'), c = tr && project.cuts.find(x => x.id === tr.dataset.cut); if (c) selectPanel(c.panels[0].id, true);
+});
+function toggleScene(){
+  const L = loc(selPid); if (!L || L.ci === 0) return; const c = L.c;
+  if (!c.scene){ c.scene = { name: '' }; changed(); layoutTimeline(); renderDetail(); toast(`CUT ${L.ci + 1} から新しいシーンにしました。名前は右のシーン表で変更できます`); return; }
+  const old = c.scene; delete c.scene; changed(); layoutTimeline(); renderDetail();
+  toast(`CUT ${L.ci + 1} のシーンの区切りを外しました`, old.name ? { action: '元に戻す', ms: 6000, onAction: () => { if (!project.cuts.includes(c)) return; c.scene = old; changed(); layoutTimeline(); renderDetail(); } } : undefined);
 }
 $('#inAction').addEventListener('input', e => { const p = curPanel(); if (p){ p.action = e.target.value; changed(); } });
 $('#inDialogue').addEventListener('input', e => { const p = curPanel(); if (p){ p.dialogue = e.target.value; changed(); } });
@@ -1722,7 +1807,7 @@ function selectPanel(pid, movePlayhead){
   if (movePlayhead){ playhead = panelStart(pid); placePlayhead(); renderTC(); }
   scrollToPanel(pid);
 }
-function afterStructure(pid){ changed(); buildTimeline(); selPid = null; selectPanel(pid, true); renderDetail(); }
+function afterStructure(pid){ fixScenes(); changed(); buildTimeline(); selPid = null; selectPanel(pid, true); renderDetail(); }
 function addPanel(offset, dup){
   if (act) cancelAct();
   const L = loc(selPid); const np = dup ? { ...L.p, id: uid() } : blankPanel(72);
@@ -1797,6 +1882,7 @@ $('#cLeft').onclick = () => moveCut(-1);
 $('#cRight').onclick = () => moveCut(1);
 $('#cSplit').onclick = splitCut;
 $('#cMerge').onclick = mergeCut;
+$('#cScene').onclick = toggleScene;
 // panel / cut bar: opened from the transport row, stays open while its buttons are used, closes on any click elsewhere
 let editBar = null;
 function setEditBar(which){
@@ -2042,9 +2128,11 @@ function normalize(p){
     const ps = Array.isArray(c.panels) && c.panels.length ? c.panels.map(panel) : [panel(c)];
     const o = { id: Array.isArray(c.panels) && okId(c.id) ? c.id : uid(), panels: ps };
     const cam = normCamera(c.camera); if (cam) o.camera = cam;
+    if (c.scene && typeof c.scene === 'object') o.scene = { name: String(c.scene.name || '').slice(0, 40) };
     return o;
   });
   if (!out.cuts.length) out.cuts = [blankCut()];
+  if (!out.cuts[0].scene) out.cuts[0].scene = { name: '' };
   out.audio = normalizeAudio(p.audio);
   return out;
 }
@@ -2099,7 +2187,7 @@ async function openProjectFile(file){
 async function loadProject(p, states, unsaved, auds = new Map()){
   if (playing) stopPlay();
   if (act) cancelAct();
-  project = p; art.clear(); for (const t of thumbs.values()) URL.revokeObjectURL(t.url); thumbs.clear(); artCacheSt = null; camHist = []; camFut = [];
+  project = p; firstCut = null; fixScenes(); art.clear(); for (const t of thumbs.values()) URL.revokeObjectURL(t.url); thumbs.clear(); artCacheSt = null; camHist = []; camFut = [];
   for (const q of allPanels()) art.set(q.id, states.get(q.id) || emptyArt());
   dirtyArt.clear(); for (const q of allPanels()) dirtyArt.add(q.id);
   unsavedFile = unsaved;
@@ -2641,6 +2729,7 @@ function buildSample(){
     const panels = [s, ...(s.extra ? [s.extra] : [])].map(q => { const pn = { id: uid(), frames: q.frames, action: q.action, dialogue: q.dialogue }; states.set(pn.id, sampleArt(q)); return pn; });
     p.cuts.push({ id: uid(), panels });
   }
+  p.cuts[0].scene = { name: 'アバン' }; if (p.cuts[2]) p.cuts[2].scene = { name: 'Aパート' };
   return { p, states };
 }
 
