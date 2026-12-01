@@ -220,7 +220,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
     <button class="btn" id="bOpen" type="button">開く</button>
     <button class="btn" id="bSave" type="button" title="プロジェクトを.zipで保存 (Ctrl+S)">保存</button>
     <span class="sep"></span>
-    <button class="btn" id="bPdf" type="button">PDF出力</button>
+    <button class="btn" id="bPdf" type="button" title="A4縦・5段の絵コンテをPDFで書き出す">PDF出力</button>
     <button class="btn primary" id="bMp4" type="button">MP4出力</button>
   </div>
 </header>
@@ -336,7 +336,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.5.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.5.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -436,7 +436,9 @@ function camLabel(a, b){
   const moved = Math.hypot(b.x - a.x, b.y - a.y) > W * .01 * Math.min(a.s, b.s);
   if (moved && !(zoom && camCorners(small).every(([x, y]) => insideCam(big, x, y, 1)))) out.push('PAN');
   if (Math.abs(b.r - a.r) > .5) out.push('ROLL');
-  return out.join('+');
+  // a move of 10 frames or less is written as Quick (T.U -> QuickT.U)
+  const t = out.join('+'), quick = typeof a.f === 'number' && typeof b.f === 'number' && Math.abs(b.f - a.f) <= 10;
+  return t && quick ? 'Quick' + t : t;
 }
 // Re-time camera keys when cuts are split or joined, keeping the motion where it was.
 function camPart(cut, f0, f1){
@@ -2306,9 +2308,9 @@ async function encodeMP4(ov, onProgress, isCancelled, withAudio){
 }
 
 /* ---------- PDF (storyboard sheets) ---------- */
+// Japanese storyboard sheet: A4 portrait, 5 rows per page.
 const LAYOUTS = {
-  portrait: { label: 'A4縦 · 1ページ5カット', wmm: 210, hmm: 297, rows: 5, cutW: 12, secW: 15, font: 3.2 },
-  landscape: { label: 'A4横 · 1ページ3カット', wmm: 297, hmm: 210, rows: 3, cutW: 14, secW: 22, font: 3.5 }
+  portrait: { label: 'A4縦 · 1ページ5段', wmm: 210, hmm: 297, rows: 5, cutW: 12, secW: 15, font: 3.2 }
 };
 // Page geometry shared by the layout pass and the drawing pass (mm).
 function pdfGeom(L){
@@ -2319,19 +2321,28 @@ function pdfGeom(L){
   const colW = [L.cutW, picCol, textW, textW, L.secW]; const colX = [M]; for (let i = 1; i < 5; i++) colX[i] = colX[i - 1] + colW[i - 1];
   return { M, headH, thH, footH, availW, availH, rowH, picW, colW, colX, y0: M + headH };
 }
-/* Normally one row per panel. A panel whose paper is larger than the screen keeps the screen's scale on the sheet:
-   a tall paper runs down over several rows; a wide one extends over the note columns (up to 秒), and its notes go
-   in an extra row below. Rows of one panel never split across pages. */
+/* Normally one row per panel. The picture shows the panel's paper, grown to take in the camera frames drawn on it
+   (all keys on the cut's first panel, the last key on its other panels), at the screen's scale on the sheet:
+   a tall picture runs down over several rows; a wide one extends over the note columns (up to 秒) and its notes
+   go in an extra row below. Rows of one panel never split across pages. */
 function pdfItem(e, L, G){
   const pg = paperOf(e.p), hasText = !!(e.p.action.trim() || e.p.dialogue.trim());
+  const K = camKeys(e.c), keys = K.length ? K : [{ f: 0, ...CAM0 }];
+  const shown = !(K.length || e.c.panels.some(isBigPaper)) ? [] : e.pi === 0 ? keys : [keys[keys.length - 1]];
+  let x0 = pg.x, y0 = pg.y, x1 = pg.x + pg.w, y1 = pg.y + pg.h;
+  for (const k of shown) for (const [x, y] of camCorners(k)){ x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const pad = shown.length && (x0 < pg.x || y0 < pg.y || x1 > pg.x + pg.w || y1 > pg.y + pg.h) ? 12 : 0;
+  const vr = { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
   const maxW = G.colX[4] - G.colX[1] - 4;
-  const fit = rows => Math.min(G.picW / W, maxW / pg.w, (G.rowH * rows - 4) / pg.h);
-  let k = fit(L.rows), wide = pg.w * k > G.picW + .01;
-  if (wide && hasText){ k = fit(L.rows - 1); wide = pg.w * k > G.picW + .01; }
-  const pw = pg.w * k, ph = pg.h * k;
+  // rows the picture needs at the screen's scale; a wide picture shrinks to fit the width but never grows taller
+  const need = Math.max(1, Math.ceil(vr.h / H - .15));
+  const fit = rows => Math.min(G.picW / W, maxW / vr.w, (G.rowH * Math.min(rows, need) - 4) / vr.h);
+  let k = fit(L.rows), wide = vr.w * k > G.picW + .01;
+  if (wide && hasText){ k = fit(L.rows - 1); wide = vr.w * k > G.picW + .01; }
+  const pw = vr.w * k, ph = vr.h * k;
   const picRows = clamp(Math.ceil((ph + 4) / G.rowH - 1e-6), 1, L.rows);
   const noteRow = wide && hasText ? picRows : 0;
-  return { e, pg, k, pw, ph, wide, picRows, noteRow, n: Math.max(picRows, noteRow + (noteRow ? 1 : 0)) };
+  return { e, pg, vr, shown, k, pw, ph, wide, picRows, noteRow, n: Math.max(picRows, noteRow + (noteRow ? 1 : 0)) };
 }
 function pdfPages(L){
   const G = pdfGeom(L), pages = []; let cur = [], used = 0;
@@ -2348,36 +2359,24 @@ function arrowTo(c, x0, y0, x1, y1, head){
   c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
   c.beginPath(); c.moveTo(x1, y1); c.lineTo(x1 - head * Math.cos(a - .42), y1 - head * Math.sin(a - .42)); c.lineTo(x1 - head * Math.cos(a + .42), y1 - head * Math.sin(a + .42)); c.closePath(); c.fill();
 }
-// Camera frames of the cuts on this page: one rectangle per key (A, B, ...) on the panel showing that moment,
-// an arrow between the matching corners of consecutive keys, and PAN / T.U / T.B / ROLL (or the user's label) beside it.
-function drawPdfCamera(c, items, G, L){
-  const cuts = [...new Set(items.map(it => it.e.c))];
-  for (const cut of cuts){
-    const mine = items.filter(it => it.e.c === cut);
-    const K = camKeys(cut), big = cut.panels.some(isBigPaper);
-    if (!K.length && !big) continue;
-    // keep the frames inside the picture column (or as wide as a wide paper reaches)
-    const right = mine.some(it => it.wide) ? G.colX[4] : G.colX[2];
-    c.save(); c.beginPath(); c.rect(G.colX[1], G.y0 + G.thH, right - G.colX[1], G.rowH * L.rows); c.clip();
-    const keys = K.length ? K : [{ f: 0, ...CAM0 }], cf = cutFrames(cut), multi = keys.length > 1;
-    const place = k => { const f = clamp(k.f, 0, cf - 1); const it = mine.find(q => f >= q.e.off && f < q.e.off + q.e.p.frames); if (!it) return null; return camCorners(k).map(([x, y]) => [it.px + (x - it.pg.x) * it.k, it.py + (y - it.pg.y) * it.k]); };
-    const pts = keys.map(place);
+// Camera frames. A cut's first panel carries the whole move: one rectangle per key (A, B, ...), an arrow between
+// consecutive keys and PAN / T.U / T.B / ROLL (or the user's label). Its later panels show only the last key's frame.
+function drawPdfCamera(c, items){
+  for (const it of items){
+    if (!it.shown.length) continue;
+    const cut = it.e.c, keys = it.shown, first = it.e.pi === 0, multi = camKeys(cut).length > 1;
+    const pts = keys.map(k => camCorners(k).map(([x, y]) => [it.px + (x - it.vr.x) * it.k, it.py + (y - it.vr.y) * it.k]));
+    c.save(); c.beginPath(); c.rect(it.px - .3, it.py - .3, it.pw + .6, it.ph + .6); c.clip();
     c.strokeStyle = CAMRED; c.fillStyle = CAMRED; c.lineJoin = 'round';
     pts.forEach((cs, i) => {
-      if (!cs) return;
       c.lineWidth = .35; c.beginPath(); cs.forEach(([x, y], j) => j ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.stroke();
-      if (multi){ c.font = `700 3px ${MONOF}`; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(keyName(i), cs[0][0] + .8, cs[0][1] + .6); }
+      if (multi){ c.font = `700 3px ${MONOF}`; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(keyName(first ? i : camKeys(cut).length - 1), cs[0][0] + .8, cs[0][1] + .6); }
     });
     let labeled = false;
-    for (let i = 0; i + 1 < keys.length; i++){
+    for (let i = 0; first && i + 1 < keys.length; i++){
       const A = pts[i], B = pts[i + 1]; if (sameCam(keys[i], keys[i + 1])) continue;
-      const text = cut.camera.label && !labeled ? cut.camera.label : cut.camera.label ? '' : camLabel(keys[i], keys[i + 1]);
+      const text = cut.camera.label ? (labeled ? '' : cut.camera.label) : camLabel(keys[i], keys[i + 1]);
       labeled = true;
-      if (!A || !B){
-        // the other end is on another page: label only
-        const cs = A || B; if (!cs || !text) continue;
-        c.font = `700 2.8px ${UIF}`; c.textAlign = 'right'; c.textBaseline = 'bottom'; c.fillText(text + (A ? ' →' : ''), cs[2][0] - .8, cs[2][1] - .6); continue;
-      }
       // T.U / T.B: corner to corner (the corner that travels farthest); PAN / ROLL: centre to centre
       const zoom = Math.abs(Math.log(keys[i + 1].s / keys[i].s)) > .03, mid = cs => [(cs[0][0] + cs[2][0]) / 2, (cs[0][1] + cs[2][1]) / 2];
       let P0 = mid(A), P1 = mid(B);
@@ -2387,7 +2386,10 @@ function drawPdfCamera(c, items, G, L){
       if (text){
         const mx = (P0[0] + P1[0]) / 2, my = (P0[1] + P1[1]) / 2;
         c.font = `700 2.8px ${UIF}`; c.textAlign = 'left'; c.textBaseline = 'middle';
-        c.save(); c.lineWidth = .9; c.strokeStyle = '#fff'; c.strokeText(text, mx + 1.2, my); c.restore(); c.fillText(text, mx + 1.2, my);
+        // beside the arrow, flipped to its left when it would run off the picture
+        const tw = c.measureText(text).width, left = mx + 1.2 + tw > it.px + it.pw - .5, tx = left ? Math.max(it.px + .5 + tw, mx - 1.2) : mx + 1.2;
+        c.textAlign = left ? 'right' : 'left';
+        c.save(); c.lineWidth = .9; c.strokeStyle = '#fff'; c.strokeText(text, tx, my); c.restore(); c.fillText(text, tx, my);
       }
     }
     c.restore();
@@ -2432,7 +2434,8 @@ function renderPdfPage(L, items, pageNo, pageCount, dpi){
     const px = colX[1] + 2, py = y + (rowH * it.picRows - it.ph) / 2;
     it.px = px; it.py = py;
     c.fillStyle = '#fff'; c.fillRect(px, py, it.pw, it.ph);
-    c.save(); c.beginPath(); c.rect(px, py, it.pw, it.ph); c.clip(); c.translate(px - it.pg.x * it.k, py - it.pg.y * it.k); renderArtTo(c, artOf(e.p.id), it.k); c.restore();
+    c.save(); c.beginPath(); c.rect(px, py, it.pw, it.ph); c.clip(); c.translate(px - it.vr.x * it.k, py - it.vr.y * it.k); renderArtTo(c, artOf(e.p.id), it.k); c.restore();
+    if (!sameRect(it.vr, it.pg)){ c.save(); c.lineWidth = .15; c.strokeStyle = '#9aa4ae'; c.strokeRect(px + (it.pg.x - it.vr.x) * it.k, py + (it.pg.y - it.vr.y) * it.k, it.pg.w * it.k, it.pg.h * it.k); c.restore(); }
     c.lineWidth = .25; c.strokeStyle = rule; c.strokeRect(px, py, it.pw, it.ph);
     if (it.noteRow){ c.save(); c.lineWidth = .15; c.setLineDash([1, .8]); c.beginPath(); const yn = y + rowH * it.noteRow; c.moveTo(colX[2], yn); c.lineTo(colX[4], yn); c.stroke(); c.restore(); }
     const ty = y + rowH * it.noteRow, th = spanH - rowH * it.noteRow;
@@ -2450,7 +2453,7 @@ function renderPdfPage(L, items, pageNo, pageCount, dpi){
       pageSum += cutFrames(e.c);
     }
   }
-  drawPdfCamera(c, items, G, L);
+  drawPdfCamera(c, items);
   const fy = yEnd + 5;
   c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.fillStyle = ink; c.font = `700 3.2px ${UIF}`;
   c.fillText(`このページ計  ${fmtSK(pageSum)}`, M + availW, fy);
@@ -2505,18 +2508,17 @@ function progressUI(d, label){
   return p => { const b = $('#pgBar'); if (b) b.style.width = Math.round(p * 100) + '%'; };
 }
 function finishDlg(){ delete dlg.dataset.busy; if (dlg.open) dlg.close(); }
-$('#bPdf').onclick = () => {
-  const body = `<div class="opts">${Object.entries(LAYOUTS).map(([k, L], i) => `<label class="opt"><input type="radio" name="lay" value="${k}" ${i === 0 ? 'checked' : ''}><span><b>${L.label}</b><small>${k === 'portrait' ? 'アニメ制作で一般的な縦型の用紙' : '絵を大きく見せたいとき'}</small></span></label>`).join('')}</div><p class="spec">CUT · 画面 · アクションメモ · 台詞 · 秒 の5列 / 全${project.cuts.length}カット・${allPanels().length}パネル(1パネル1行。大判の画用紙は複数行、カメラワークは枠と矢印で記入)</p>`;
-  dialog({ title: 'PDFで出力', body, actions: [
-    { label: 'やめる', value: null },
-    { label: '出力する', kind: 'primary', run: async btn => {
-      const key = dlg.querySelector('input[name="lay"]:checked').value;
-      for (const b of dlg.querySelectorAll('.dlg-act button')) b.disabled = true;
-      const prog = progressUI(dlg, 'ページを作成しています…');
-      try { const blob = await makePDF(key, prog); finishDlg(); const ok = await offerFile(`${baseName()}.pdf`, blob); if (ok) toast('PDFを書き出しました'); }
-      catch (e) { finishDlg(); toast('PDFを作成できませんでした。もう一度お試しください。'); console.error(e); }
-    } }
-  ]});
+// One tap: the 5-row Japanese sheet, no options. The button shows the progress while the pages are made.
+let pdfBusy = false;
+$('#bPdf').onclick = async () => {
+  if (pdfBusy) return; pdfBusy = true;
+  const btn = $('#bPdf'), label = btn.textContent; btn.disabled = true;
+  try {
+    const blob = await makePDF('portrait', p => { btn.textContent = `PDF作成中 ${Math.round(p * 100)}%`; });
+    btn.textContent = label; btn.disabled = false;
+    const ok = await offerFile(`${baseName()}.pdf`, blob); if (ok) toast('PDFを書き出しました');
+  } catch (e) { toast('PDFを作成できませんでした。もう一度お試しください。'); console.error(e); }
+  finally { btn.textContent = label; btn.disabled = false; pdfBusy = false; }
 };
 $('#bMp4').onclick = async () => {
   const ov = project.overlay;

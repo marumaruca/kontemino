@@ -91,7 +91,7 @@ async def main():
                 click = 'dialog .btn.primary'
             async with page.expect_download(timeout=300000) as dl: await page.click(click)
             d = await dl.value; await d.save_as(tmp / name); return tmp / name
-        pdf = await download('#bPdf', 'out.pdf', True)
+        pdf = await download('#bPdf', 'out.pdf')
         check('pdf export', pdf.read_bytes()[:5] == b'%PDF-')
         mp4 = await download('#bMp4', 'out.mp4', True)
         check('mp4 export', mp4.stat().st_size > 1000)
