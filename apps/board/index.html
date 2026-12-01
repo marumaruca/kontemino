@@ -90,6 +90,7 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .paper canvas,.paper img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .scr{position:absolute;pointer-events:none}
 .scr.is-big{outline:1.5px solid rgba(42,118,184,.55)}
+.pedge{position:absolute;outline:1px dashed rgba(110,120,130,.7);pointer-events:none}
 .safe{position:absolute;inset:5%;border:1px dashed rgba(42,118,184,.6);pointer-events:none}
 .safe::after{content:"";position:absolute;inset:5.6%;border:1px dotted rgba(42,118,184,.45)}
 #ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -246,6 +247,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <span class="spacer"></span>
       <label class="chk" title="タッチは移動・拡大だけにして、スタイラスでのみ描きます"><input type="checkbox" id="tPenOnly">指で描かない</label>
       <label class="chk"><input type="checkbox" id="tSafe" checked>セーフ枠</label>
+      <label class="chk" title="画面の外の暗い部分を白くして、枠の外にも描けるようにします。PDFには画用紙とカメラの枠の範囲が出ます"><input type="checkbox" id="tOut">枠外を表示</label>
       <button class="btn" id="tFit" type="button" title="紙全体を表示">全体</button>
     </div>
     <div class="stage" id="stage">
@@ -254,7 +256,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
         <canvas id="cvFill" width="960" height="540" aria-hidden="true"></canvas>
         <canvas id="cvLine" width="960" height="540" aria-label="カットの絵"></canvas>
         <canvas id="cvLive" width="960" height="540" aria-hidden="true"></canvas>
-        <div class="scr" id="scr"><div class="safe" id="safe"></div><canvas id="pv" width="1920" height="1080" hidden></canvas></div>
+        <div class="pedge" id="pedge" hidden></div><div class="scr" id="scr"><div class="safe" id="safe"></div><canvas id="pv" width="1920" height="1080" hidden></canvas></div>
       </div>
       <canvas id="ov" aria-hidden="true"></canvas>
       <div class="selbar" id="selBar" hidden><span id="selCount">0本</span><button class="btn danger" id="selDel" type="button" title="選択した線を削除 (Delete)">削除</button><button class="btn" id="selNone" type="button" title="選択を解除 (Esc)">解除</button></div>
@@ -336,7 +338,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.5.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.6.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -784,7 +786,19 @@ async function refreshThumb(id){
 /* ---------- editor ---------- */
 const stage = $('#stage'), paper = $('#paper'), cvFill = $('#cvFill'), cvLine = $('#cvLine'), cvLive = $('#cvLive'), ov = $('#ov'), bgImg = $('#bgImg');
 let resK = .5;
-let PG = SCREEN;   // paper of the panel being edited
+let PG = SCREEN;   // area shown and drawable in the editor: the panel's paper, or more with 枠外を表示
+let showOut = false;
+try { showOut = localStorage.getItem('konte.outside') === '1'; } catch {}
+const OUTM = 80;
+// The editor's area for a panel: its paper, plus (with 枠外を表示) half a screen around it and the cut's camera frames.
+function editArea(p){
+  const pg = paperOf(p); if (!showOut || !p) return pg;
+  let x0 = pg.x - W / 2, y0 = pg.y - H / 2, x1 = pg.x + pg.w + W / 2, y1 = pg.y + pg.h + H / 2;
+  const L = loc(p.id);
+  if (L) for (const k of camKeys(L.c)) for (const [x, y] of camCorners(k)){ x0 = Math.min(x0, x - OUTM); y0 = Math.min(y0, y - OUTM); x1 = Math.max(x1, x + OUTM); y1 = Math.max(y1, y + OUTM); }
+  x0 = Math.floor(x0); y0 = Math.floor(y0);
+  return { x: x0, y: y0, w: Math.ceil(x1) - x0, h: Math.ceil(y1) - y0 };
+}
 const Ed = {
   id: null, hist: [], fut: [], sel: null, tool: 'pen', penOnly: false,
   st(){ return artOf(this.id); },
@@ -826,7 +840,7 @@ function renderInto(fcv, lcv, st, hidden){
 }
 function renderLayers(){ renderInto(cvFill, cvLine, Ed.st()); }
 // Follow the edited panel's paper size (re-lays out and shows the whole paper when it changes).
-function refreshPaper(){ const pg = paperOf(curPanel()); if (sameRect(pg, PG)){ PG = pg; return false; } PG = pg; layoutPaper(); resK = Math.min(resK, maxRes()); fitView(); return true; }
+function refreshPaper(keepView){ const pg = editArea(project && curPanel()); if (sameRect(pg, PG)){ PG = pg; return false; } PG = pg; layoutPaper(); resK = Math.min(resK, maxRes()); if (!keepView) fitView(); return true; }
 
 /* ---------- view: zoom / pan of the paper ---------- */
 const view = { s: 1, tx: 0, ty: 0, bx: 0, by: 0, fw: 0, fh: 0 };
@@ -841,6 +855,8 @@ function layoutPaper(){
   Object.assign(scr.style, { left: pct(-PG.x, PG.w), top: pct(-PG.y, PG.h), width: pct(W, PG.w), height: pct(H, PG.h) });
   Object.assign(bgImg.style, { left: pct(-PG.x, PG.w), top: pct(-PG.y, PG.h), width: pct(W, PG.w), height: pct(H, PG.h) });
   scr.classList.toggle('is-big', !sameRect(PG, SCREEN));
+  const rp = project ? paperOf(curPanel()) : SCREEN, pe = $('#pedge'); pe.hidden = sameRect(rp, PG) || sameRect(rp, SCREEN);
+  Object.assign(pe.style, { left: pct(rp.x - PG.x, PG.w), top: pct(rp.y - PG.y, PG.h), width: pct(rp.w, PG.w), height: pct(rp.h, PG.h) });
   ov.width = Math.max(1, Math.round(r.width * dpr())); ov.height = Math.max(1, Math.round(r.height * dpr()));
   applyView();
 }
@@ -850,8 +866,14 @@ function zoomAt(px, py, ns){ ns = clamp(ns, ZMIN, 8); const X = (px - (view.bx +
 // Show the whole paper (for a normal panel: the screen at its usual size).
 function fitView(){
   const r = stage.getBoundingClientRect(), m = r.width < 500 ? 10 : 22, k = view.fw / W;
-  const s = Math.min(1, (r.width - 2 * m) / (PG.w * k), (r.height - 2 * m) / (PG.h * k));
-  view.s = s; view.tx = r.width / 2 - view.bx - s * (PG.x + PG.w / 2) * k; view.ty = r.height / 2 - view.by - s * (PG.y + PG.h / 2) * k;
+  let F = PG, room = 1;
+  if (showOut){
+    const p = project && curPanel(), pg = paperOf(p), L = p && loc(p.id); let x0 = pg.x, y0 = pg.y, x1 = pg.x + pg.w, y1 = pg.y + pg.h;
+    if (L) for (const kk of camKeys(L.c)) for (const [x, y] of camCorners(kk)){ x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    F = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; room = .8;
+  }
+  const s = Math.min(1, (r.width - 2 * m) / (F.w * k), (r.height - 2 * m) / (F.h * k)) * room;
+  view.s = s; view.tx = r.width / 2 - view.bx - s * (F.x + F.w / 2) * k; view.ty = r.height / 2 - view.by - s * (F.y + F.h / 2) * k;
   if (sameRect(PG, SCREEN)){ view.s = 1; view.tx = 0; view.ty = 0; }
   applyView();
 }
@@ -1024,6 +1046,7 @@ function commitCam(a){
   const cut = project.cuts.find(c => c.id === a.cutId);
   if (!cut || sameCam(a.c0, a.c1)){ drawOverlay(); renderCamUI(); return; }
   setKeyAt(cut, a.f, a.c1);
+  if (showOut && refreshPaper(true)) renderLayers();
 }
 function renderCamUI(){
   const on = Ed.tool === 'camera';
@@ -1856,6 +1879,13 @@ $('#selNone').onclick = clearSel;
 $('#tClear').onclick = () => { if (!Ed.id || act) return; const st = Ed.st(); if (!st.line.length && !st.fill.length && !st.bg) return; Ed.sel = null; Ed.apply(emptyArt()); };
 $('#tPenOnly').onchange = e => { Ed.penOnly = e.target.checked; };
 $('#tSafe').onchange = e => { $('#safe').hidden = !e.target.checked; };
+$('#tOut').checked = showOut;
+$('#tOut').onchange = e => {
+  showOut = e.target.checked; try { localStorage.setItem('konte.outside', showOut ? '1' : '0'); } catch {}
+  if (act) cancelAct();
+  if (refreshPaper()){ renderLayers(); updateBg(); }
+  drawOverlay();
+};
 $('#tFit').onclick = fitView;
 $('#tImg').onclick = () => $('#fileImg').click();
 $('#tPaper').onclick = async () => {
@@ -2377,13 +2407,31 @@ function drawPdfCamera(c, items){
       const A = pts[i], B = pts[i + 1]; if (sameCam(keys[i], keys[i + 1])) continue;
       const text = cut.camera.label ? (labeled ? '' : cut.camera.label) : camLabel(keys[i], keys[i + 1]);
       labeled = true;
-      // T.U / T.B: corner to corner (the corner that travels farthest); PAN / ROLL: centre to centre
+      // T.U / T.B: corner to corner (the corner that travels farthest).
+      // PAN: from the start frame's leading edge to the end frame's, at the edge of the frames (bottom or right side
+      // first) and pulled slightly inside them, so the arrow stays off the middle of the picture.
       const zoom = Math.abs(Math.log(keys[i + 1].s / keys[i].s)) > .03, mid = cs => [(cs[0][0] + cs[2][0]) / 2, (cs[0][1] + cs[2][1]) / 2];
-      let P0 = mid(A), P1 = mid(B);
+      let P0 = mid(A), P1 = mid(B), side = null;
       if (zoom){ let best = -1; for (const q of [2, 3, 1, 0]){ const d = Math.hypot(B[q][0] - A[q][0], B[q][1] - A[q][1]); if (d > best + .3){ best = d; P0 = A[q]; P1 = B[q]; } } }
-      if (Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) < 1.2){ P0 = mid(A); P1 = mid(B); }
+      else {
+        const ca = mid(A), cb = mid(B), dx = cb[0] - ca[0], dy = cb[1] - ca[1], len = Math.hypot(dx, dy);
+        if (len > 1.2){
+          const ux = dx / len, uy = dy / len; let best = -Infinity, q0 = 2;
+          for (const q of [2, 3, 1, 0]){ const v = (A[q][0] - ca[0]) * ux + (A[q][1] - ca[1]) * uy; if (v > best + 1e-3){ best = v; q0 = q; } }
+          const sg = ((ca[0] - A[q0][0]) * -uy + (ca[1] - A[q0][1]) * ux) >= 0 ? 1 : -1;
+          side = [-uy * sg, ux * sg];   // unit normal pointing into the frames
+          P0 = [A[q0][0] + side[0] * 1.6, A[q0][1] + side[1] * 1.6]; P1 = [B[q0][0] + side[0] * 1.6, B[q0][1] + side[1] * 1.6];
+        }
+      }
+      if (Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) < 1.2){ P0 = mid(A); P1 = mid(B); side = null; }
       if (Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) >= 1.2){ c.lineWidth = .3; arrowTo(c, P0[0], P0[1], P1[0], P1[1], 1.6); }
-      if (text){
+      if (text && side){
+        // PAN: the label sits just inside the arrow, centred on it
+        c.font = `700 2.8px ${UIF}`; c.textBaseline = 'middle'; c.textAlign = 'center';
+        const tw = c.measureText(text).width, mx = (P0[0] + P1[0]) / 2 + side[0] * 2.4, my = (P0[1] + P1[1]) / 2 + side[1] * 2.4;
+        const tx = clamp(mx, it.px + .5 + tw / 2, it.px + it.pw - .5 - tw / 2), ty = clamp(my, it.py + 2, it.py + it.ph - 2);
+        c.save(); c.lineWidth = .9; c.strokeStyle = '#fff'; c.strokeText(text, tx, ty); c.restore(); c.fillText(text, tx, ty);
+      } else if (text){
         const mx = (P0[0] + P1[0]) / 2, my = (P0[1] + P1[1]) / 2;
         c.font = `700 2.8px ${UIF}`; c.textAlign = 'left'; c.textBaseline = 'middle';
         // beside the arrow, flipped to its left when it would run off the picture
