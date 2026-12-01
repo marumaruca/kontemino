@@ -86,6 +86,10 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .cambar .btn{padding:4px 9px}
 .cambar input[type=text]{width:7em;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--raise);font-size:12px}
 #camInfo{font-family:var(--f-num);color:var(--red)}
+.editbar{flex-wrap:nowrap;overflow-x:auto;z-index:4}
+.editbar span{font-family:var(--f-num)}
+.stage.edit-open #camBar,.stage.edit-open #clipBar{display:none}
+.transport .btn[aria-expanded=true]{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
 .paper{position:absolute;left:0;top:0;transform-origin:0 0;background:var(--paper);box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 30px rgba(20,30,40,.14)}
 .paper canvas,.paper img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .scr{position:absolute;pointer-events:none}
@@ -107,9 +111,6 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .fld small{font-weight:400;color:var(--mute)}
 textarea{width:100%;min-height:88px;resize:vertical;border:1px solid var(--line);border-radius:7px;background:var(--raise);padding:8px 10px;line-height:1.6;box-sizing:border-box}
 textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
-.acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.acts .btn{justify-content:center}
-.acts-lab{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--mute);margin-bottom:-8px}
 
 /* timeline */
 .tl{border-top:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;flex:none}
@@ -155,8 +156,6 @@ textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .blk-th img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .blk-h{position:absolute;right:0;top:0;bottom:0;width:12px;cursor:ew-resize;touch-action:none;background:linear-gradient(90deg,transparent 4px,var(--line) 4px,var(--line) 5px,transparent 5px,transparent 7px,var(--line) 7px,var(--line) 8px,transparent 8px)}
 .pnl.is-sel .blk-h{background:linear-gradient(90deg,transparent 4px,var(--blue) 4px,var(--blue) 5px,transparent 5px,transparent 7px,var(--blue) 7px,var(--blue) 8px,transparent 8px)}
-.blk-add{position:absolute;top:10px;height:88px;width:44px;border:1px dashed var(--line);border-radius:6px;background:transparent;cursor:pointer;color:var(--mute);font-size:20px}
-.blk-add:hover{border-color:var(--blue);color:var(--blue)}
 .drop{position:absolute;top:4px;bottom:4px;width:3px;margin-left:-2px;background:var(--blue);border-radius:2px;pointer-events:none}
 .ckeys{position:absolute;left:0;right:0;bottom:1px;height:14px;pointer-events:none;z-index:2}
 .ckey{position:absolute;bottom:2px;width:9px;height:9px;margin-left:-5px;transform:rotate(45deg);background:var(--red);border:1.5px solid #fff;box-sizing:border-box;pointer-events:auto;cursor:ew-resize;touch-action:none}
@@ -253,6 +252,8 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <div class="selbar" id="selBar" hidden><span id="selCount">0本</span><button class="btn danger" id="selDel" type="button" title="選択した線を削除 (Delete)">削除</button><button class="btn" id="selNone" type="button" title="選択を解除 (Esc)">解除</button></div>
       <div class="selbar clipbar" id="clipBar" hidden><span id="clipName">音声</span><label class="size">音量<input id="clipGain" type="range" min="0" max="200" value="100"></label><output id="clipGainOut">100%</output><button class="btn danger" id="clipDel" type="button" title="この音声クリップを削除 (Delete)">削除</button><button class="btn" id="clipNone" type="button">閉じる</button></div>
       <div class="selbar cambar" id="camBar" hidden><span id="camInfo" title="枠をドラッグで移動・角で拡大縮小・上の丸いつまみで回転(Shiftで15°ごと)。動かした時点にキーが打たれます。枠の外をドラッグすると紙が動きます">0+0</span><button class="btn" id="camKey" type="button" title="今の枠をこの時点のキーにする(止めにも使う)">◆ キー</button><button class="btn" id="camDelKey" type="button" title="この時点のキーを削除 (Delete)">キー削除</button><label class="chk" title="動き始めと終わりをゆっくりにする"><input type="checkbox" id="camEase">フェアリング</label><input type="text" id="camLabel" placeholder="表記(自動)" title="PDFに書く表記。空欄なら動きから自動(PAN・T.U・T.B・ROLL)" maxlength="20" autocomplete="off"><button class="btn danger" id="camClear" type="button" title="このカットのカメラワークを消す">消す</button></div>
+      <div class="selbar cambar editbar" id="panelBar" role="toolbar" aria-label="パネル" hidden><span id="panelInfo">パネル 1-1</span><button class="btn" id="nBefore" type="button" title="選んでいるパネルの前に白紙のパネルを追加">＋ 前に追加</button><button class="btn" id="nAfter" type="button" title="選んでいるパネルの後に白紙のパネルを追加">＋ 後に追加</button><button class="btn" id="nDup" type="button" title="選んでいるパネルを複製して後に追加">複製</button><button class="btn" id="nLeft" type="button" title="カットの中で前へ移動">← 前へ移動</button><button class="btn" id="nRight" type="button" title="カットの中で後へ移動">後へ移動 →</button><button class="btn danger" id="nDel" type="button" title="選んでいるパネルを削除">削除</button></div>
+      <div class="selbar cambar editbar" id="cutBar" role="toolbar" aria-label="カット" hidden><span id="cutInfo">CUT 1</span><button class="btn" id="cBefore" type="button" title="このカットの前に新しいカットを追加">＋ 前に追加</button><button class="btn" id="cAfter" type="button" title="このカットの後に新しいカットを追加">＋ 後に追加</button><button class="btn" id="cLeft" type="button">← 前へ移動</button><button class="btn" id="cRight" type="button">後へ移動 →</button><button class="btn" id="cSplit" type="button" title="選んでいるパネルから後ろを新しいカットにする">ここで分割</button><button class="btn" id="cMerge" type="button" title="このカットのパネルを前のカットの後ろにつなげる">前のカットと結合</button><button class="btn danger" id="cDel" type="button">カットを削除</button></div>
       <div class="stage-hint" id="stageHint">ホイールで移動 · Ctrl+ホイールで拡大 · Alt+ドラッグか中ボタンで紙を動かす</div>
       <div class="cut-tag" id="cutTag" aria-live="polite">1-1 (3+0)</div>
       <div class="play-tag" id="playTag" hidden>PLAY</div>
@@ -266,8 +267,8 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
         <span class="spacer"></span>
         <label class="zoom">表示幅<input id="zoom" type="range" min="12" max="240" value="64"></label>
         <button class="btn" id="pAudio" type="button" title="音声ファイルを再生位置に読み込む">＋ 音声</button>
-        <button class="btn" id="pAddPanel" type="button">＋ パネル</button>
-        <button class="btn" id="pAdd" type="button">＋ カット</button>
+        <button class="btn" id="pAddPanel" type="button" aria-expanded="false" aria-controls="panelBar" title="パネルの追加・移動・削除">＋ パネル</button>
+        <button class="btn" id="pAdd" type="button" aria-expanded="false" aria-controls="cutBar" title="カットの追加・移動・分割・削除">＋ カット</button>
       </div>
       <div class="tl-scroll" id="tlScroll">
         <div class="tl-inner" id="tlInner">
@@ -292,25 +293,6 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <label for="inDialogue">台詞</label>
       <textarea id="inDialogue" rows="4" placeholder="例:ミナ「……今日だ。」"></textarea>
     </div>
-    <div class="acts-lab">パネル</div>
-    <div class="acts">
-      <button class="btn" id="nBefore" type="button">＋ 前に追加</button>
-      <button class="btn" id="nAfter" type="button">＋ 後に追加</button>
-      <button class="btn" id="nLeft" type="button">← 前へ移動</button>
-      <button class="btn" id="nRight" type="button">後へ移動 →</button>
-      <button class="btn" id="nDup" type="button">複製</button>
-      <button class="btn danger" id="nDel" type="button">削除</button>
-    </div>
-    <div class="acts-lab">カット</div>
-    <div class="acts">
-      <button class="btn" id="cBefore" type="button">＋ 前に追加</button>
-      <button class="btn" id="cAfter" type="button">＋ 後に追加</button>
-      <button class="btn" id="cLeft" type="button">← 前へ移動</button>
-      <button class="btn" id="cRight" type="button">後へ移動 →</button>
-      <button class="btn" id="cSplit" type="button" title="選んでいるパネルから後ろを新しいカットにする">ここで分割</button>
-      <button class="btn" id="cMerge" type="button" title="このカットのパネルを前のカットの後ろにつなげる">前のカットと結合</button>
-      <button class="btn danger" id="cDel" type="button">カットを削除</button>
-    </div>
   </aside>
 </div>
 
@@ -322,7 +304,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.7.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.8.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -1455,7 +1437,7 @@ function buildTimeline(){
   track.innerHTML = project.cuts.map((c, ci) => `<div class="blk" data-cut="${c.id}" title="CUT ${ci + 1}"><div class="blk-top"><span><span class="blk-no">${ci + 1}</span> <span class="blk-np"></span></span><span class="blk-dur"></span></div>` +
     c.panels.map(p => { const url = thumbFresh(p.id) ? thumbs.get(p.id).url : '';
       return `<div class="pnl" data-id="${p.id}"><div class="blk-th">${url ? `<img alt="" src="${url}">` : ''}</div><div class="blk-h" data-h="1" title="ドラッグで尺を調整(6コマ単位)"></div></div>`; }).join('') + `<div class="ckeys"></div></div>`
-  ).join('') + `<button type="button" class="blk-add" title="最後にカットを追加" aria-label="最後にカットを追加">＋</button>`;
+  ).join('');
   buildAudio(); markSelected(); layoutTimeline();
   for (const p of allPanels()) if (!thumbFresh(p.id)) refreshThumb(p.id);
 }
@@ -1476,7 +1458,6 @@ function layoutTimeline(){
     if (kb) kb.innerHTML = camKeys(c).map((k, i) => `<i class="ckey" data-k="${i}" style="left:${clamp(Math.min(k.f, cf - 1) / FPS * pps, 6, bw - 7)}px" title="カメラ キー${keyName(i)} ${fmtSK(k.f)}(ドラッグで時間を変更)"></i>`).join('');
     s += cf;
   });
-  const add = track.querySelector('.blk-add'); if (add) add.style.left = (fx(total) + 6) + 'px';
   const lab = [1, 2, 5, 10, 15, 30, 60].find(v => v * pps >= 54) || 60;
   const minor = pps >= 14 ? 1 : 5; const secs = Math.ceil((width - PADL) / pps);
   let html = '';
@@ -1530,7 +1511,6 @@ ruler.addEventListener('pointercancel', () => { scrub = null; });
 
 let tl = null;
 track.addEventListener('pointerdown', e => {
-  if (e.target.closest('.blk-add')) return;
   const blk = e.target.closest('.blk'); if (!blk) return;
   const cutId = blk.dataset.cut, pnl = e.target.closest('.pnl');
   const ci = project.cuts.findIndex(c => c.id === cutId); if (ci < 0) return;
@@ -1602,7 +1582,6 @@ function endTl(e){
 }
 track.addEventListener('pointerup', endTl);
 track.addEventListener('pointercancel', endTl);
-track.addEventListener('click', e => { if (e.target.closest('.blk-add')) addCutAt(project.cuts.length); });
 
 /* ---------- audio tracks ---------- */
 const lanes = [$('#lane0'), $('#lane1')];
@@ -1732,6 +1711,7 @@ function renderDetail(){
   $('#nLeft').disabled = pi === 0; $('#nRight').disabled = pi === c.panels.length - 1;
   $('#cLeft').disabled = ci === 0; $('#cRight').disabled = ci === project.cuts.length - 1;
   $('#cSplit').disabled = pi === 0; $('#cMerge').disabled = ci === 0;
+  $('#panelInfo').textContent = `パネル ${ci + 1}-${pi + 1}`; $('#cutInfo').textContent = `CUT ${ci + 1}`;
 }
 $('#inAction').addEventListener('input', e => { const p = curPanel(); if (p){ p.action = e.target.value; changed(); } });
 $('#inDialogue').addEventListener('input', e => { const p = curPanel(); if (p){ p.dialogue = e.target.value; changed(); } });
@@ -1806,19 +1786,31 @@ function mergeCut(){
 }
 $('#nBefore').onclick = () => addPanel(0);
 $('#nAfter').onclick = () => addPanel(1);
-$('#pAddPanel').onclick = () => addPanel(1);
 $('#nDup').onclick = () => addPanel(1, true);
 $('#nDel').onclick = deletePanel;
 $('#nLeft').onclick = () => movePanel(-1);
 $('#nRight').onclick = () => movePanel(1);
 $('#cBefore').onclick = () => addCutAt(loc(selPid).ci);
 $('#cAfter').onclick = () => addCutAt(loc(selPid).ci + 1);
-$('#pAdd').onclick = () => addCutAt(loc(selPid).ci + 1);
 $('#cDel').onclick = deleteCut;
 $('#cLeft').onclick = () => moveCut(-1);
 $('#cRight').onclick = () => moveCut(1);
 $('#cSplit').onclick = splitCut;
 $('#cMerge').onclick = mergeCut;
+// panel / cut bar: opened from the transport row, stays open while its buttons are used, closes on any click elsewhere
+let editBar = null;
+function setEditBar(which){
+  editBar = which;
+  $('#panelBar').hidden = which !== 'panel'; $('#cutBar').hidden = which !== 'cut';
+  $('#pAddPanel').setAttribute('aria-expanded', which === 'panel'); $('#pAdd').setAttribute('aria-expanded', which === 'cut');
+  stage.classList.toggle('edit-open', !!which);
+  if (which) renderDetail();
+}
+$('#pAddPanel').onclick = () => setEditBar(editBar === 'panel' ? null : 'panel');
+$('#pAdd').onclick = () => setEditBar(editBar === 'cut' ? null : 'cut');
+document.addEventListener('pointerdown', e => {
+  if (editBar && !e.target.closest('#panelBar, #cutBar, #pAddPanel, #pAdd')) setEditBar(null);
+}, true);
 
 /* ---------- tools ---------- */
 $('#swatches').innerHTML = PALETTE.map(([c, n]) => `<button type="button" class="sw" data-c="${c}" style="background:${c}" title="${n}" aria-label="${n}" aria-pressed="false"></button>`).join('');
@@ -1915,6 +1907,7 @@ document.addEventListener('keydown', e => {
   else if ((e.key === 'Delete' || e.key === 'Backspace') && Ed.tool === 'camera' && !selClip){ e.preventDefault(); $('#camDelKey').click(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && Ed.sel){ e.preventDefault(); deleteSel(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && selClip){ e.preventDefault(); deleteClip(); }
+  else if (e.key === 'Escape' && editBar) setEditBar(null);
   else if (e.key === 'Escape'){ if (act && (act.type === 'xform' || act.type === 'lasso')) cancelAct(); else clearSel(); }
   else if (e.key === '[') setSize(toolCfg[Ed.tool] ? toolCfg[Ed.tool].size * .87 : 0);
   else if (e.key === ']') setSize(toolCfg[Ed.tool] ? toolCfg[Ed.tool].size / .87 : 0);

@@ -33,22 +33,33 @@ async def main():
         await page.goto(APP); await page.wait_for_selector('.pnl'); await page.wait_for_timeout(600)
         ev = page.evaluate
         check('sample loaded', await ev('allPanels().length') >= 4)
-        # draw a stroke on a new panel
-        await page.click('#nAfter')
+        # panel / cut bar: opened from the transport row, stays open while used, closes on a click elsewhere
+        async def bar(which):
+            if await ev('editBar') != which: await page.click('#pAddPanel' if which == 'panel' else '#pAdd')
+        check('no add buttons in the sheet or on the timeline', await ev("document.querySelectorAll('.sheet button.btn, .blk-add').length") == 0)
+        await bar('panel'); n0 = await ev('allPanels().length')
+        await page.click('#nAfter'); await page.click('#nAfter')
+        check('panel bar stays open', await ev("!$('#panelBar').hidden && $('#cutBar').hidden") and await ev('allPanels().length') == n0 + 2)
+        await page.click('#nDel'); await page.wait_for_timeout(100)
+        await bar('cut'); check('switch to cut bar', await ev("$('#panelBar').hidden && !$('#cutBar').hidden"))
+        await page.click('#pAdd'); check('toggle closes the bar', await ev('editBar') is None)
+        await bar('panel')
+        # draw a stroke on a new panel (the click on the paper also closes the bar)
         bb = await page.locator('#cvLine').bounding_box()
         await page.mouse.move(bb['x'] + 100, bb['y'] + 100); await page.mouse.down()
         await page.mouse.move(bb['x'] + 400, bb['y'] + 160, steps=15); await page.mouse.up()
         check('stroke drawn', await ev('artOf(selPid).line.length') == 1)
+        check('click elsewhere closes the bar', await ev("editBar === null && $('#panelBar').hidden"))
         # 6-frame snap on panel resize
         h = page.locator('.pnl.is-sel .blk-h'); hb = await h.bounding_box(); pps = await ev('pps')
         await page.mouse.move(hb['x'] + 6, hb['y'] + 30); await page.mouse.down()
         await page.mouse.move(hb['x'] + 6 + pps * .4, hb['y'] + 30, steps=5); await page.mouse.up()
         check('panel length snaps to 6', await ev('curPanel().frames % 6') == 0, str(await ev('curPanel().frames')))
         # split / merge
-        await page.click('#cSplit'); n1 = await ev('project.cuts.length'); await page.click('#cMerge')
+        await bar('cut'); await page.click('#cSplit'); n1 = await ev('project.cuts.length'); await page.click('#cMerge')
         check('split + merge', n1 == await ev('project.cuts.length') + 1)
         # camera work: a taller paper, keys by dragging the frame, key timing on the timeline, split/merge keep the motion
-        await page.click('#pAdd'); await page.wait_for_timeout(200)
+        await bar('cut'); await page.click('#cAfter'); await page.wait_for_timeout(200)
         await page.click('#tPaper'); await page.wait_for_selector('dialog[open]')
         await page.select_option('dialog select[data-k="up"]', '1'); await page.click('dialog .btn.primary'); await page.wait_for_timeout(300)
         check('paper enlarged', await ev('JSON.stringify(curPanel().paper)') == '{"x":0,"y":-1080,"w":1920,"h":2160}')
@@ -73,10 +84,10 @@ async def main():
         mk = page.locator('.blk.is-sel .ckey[data-k="1"]'); mb = await mk.bounding_box()
         await drag((mb['x'] + mb['width'] / 2, mb['y'] + mb['height'] / 2), (mb['x'] + mb['width'] / 2 - pps * .5, mb['y'] + mb['height'] / 2))
         check('key moved on the timeline', await ev('camKeys(loc(selPid).c)[1].f') == 59, str(await ev('camKeys(loc(selPid).c)[1].f')))
-        await page.click('#nAfter'); await ev('setKeyAt(loc(selPid).c, 130, { x: 600, y: 300, s: .6, r: 10 })')
+        await bar('panel'); await page.click('#nAfter'); await ev('setKeyAt(loc(selPid).c, 130, { x: 600, y: 300, s: .6, r: 10 })')
         probe = '(() => { const c = loc(selPid).c, s = cutStartF(loc(selPid).ci); return JSON.stringify([10, 59, 80, 100, 130].map(f => { const e = at(s + f), q = camAt(e.c, s + f - cutStartF(e.ci)); return [q.x, q.y, q.s, q.r].map(v => Math.round(v * 10) / 10); })); })()'
         before_cam = await ev(probe)
-        await page.click('#cSplit'); n_split = await ev('project.cuts.length')
+        await bar('cut'); await page.click('#cSplit'); n_split = await ev('project.cuts.length')
         await page.click('#cMerge'); await ev('selectPanel(loc(selPid).c.panels[0].id, true)')
         check('split / merge keep the camera motion', before_cam == await ev(probe), before_cam + ' / ' + await ev(probe))
         await page.keyboard.press('b')
