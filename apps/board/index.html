@@ -336,7 +336,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.5.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.5.2';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -2377,13 +2377,31 @@ function drawPdfCamera(c, items){
       const A = pts[i], B = pts[i + 1]; if (sameCam(keys[i], keys[i + 1])) continue;
       const text = cut.camera.label ? (labeled ? '' : cut.camera.label) : camLabel(keys[i], keys[i + 1]);
       labeled = true;
-      // T.U / T.B: corner to corner (the corner that travels farthest); PAN / ROLL: centre to centre
+      // T.U / T.B: corner to corner (the corner that travels farthest).
+      // PAN: from the start frame's leading edge to the end frame's, at the edge of the frames (bottom or right side
+      // first) and pulled slightly inside them, so the arrow stays off the middle of the picture.
       const zoom = Math.abs(Math.log(keys[i + 1].s / keys[i].s)) > .03, mid = cs => [(cs[0][0] + cs[2][0]) / 2, (cs[0][1] + cs[2][1]) / 2];
-      let P0 = mid(A), P1 = mid(B);
+      let P0 = mid(A), P1 = mid(B), side = null;
       if (zoom){ let best = -1; for (const q of [2, 3, 1, 0]){ const d = Math.hypot(B[q][0] - A[q][0], B[q][1] - A[q][1]); if (d > best + .3){ best = d; P0 = A[q]; P1 = B[q]; } } }
-      if (Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) < 1.2){ P0 = mid(A); P1 = mid(B); }
+      else {
+        const ca = mid(A), cb = mid(B), dx = cb[0] - ca[0], dy = cb[1] - ca[1], len = Math.hypot(dx, dy);
+        if (len > 1.2){
+          const ux = dx / len, uy = dy / len; let best = -Infinity, q0 = 2;
+          for (const q of [2, 3, 1, 0]){ const v = (A[q][0] - ca[0]) * ux + (A[q][1] - ca[1]) * uy; if (v > best + 1e-3){ best = v; q0 = q; } }
+          const sg = ((ca[0] - A[q0][0]) * -uy + (ca[1] - A[q0][1]) * ux) >= 0 ? 1 : -1;
+          side = [-uy * sg, ux * sg];   // unit normal pointing into the frames
+          P0 = [A[q0][0] + side[0] * 1.6, A[q0][1] + side[1] * 1.6]; P1 = [B[q0][0] + side[0] * 1.6, B[q0][1] + side[1] * 1.6];
+        }
+      }
+      if (Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) < 1.2){ P0 = mid(A); P1 = mid(B); side = null; }
       if (Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) >= 1.2){ c.lineWidth = .3; arrowTo(c, P0[0], P0[1], P1[0], P1[1], 1.6); }
-      if (text){
+      if (text && side){
+        // PAN: the label sits just inside the arrow, centred on it
+        c.font = `700 2.8px ${UIF}`; c.textBaseline = 'middle'; c.textAlign = 'center';
+        const tw = c.measureText(text).width, mx = (P0[0] + P1[0]) / 2 + side[0] * 2.4, my = (P0[1] + P1[1]) / 2 + side[1] * 2.4;
+        const tx = clamp(mx, it.px + .5 + tw / 2, it.px + it.pw - .5 - tw / 2), ty = clamp(my, it.py + 2, it.py + it.ph - 2);
+        c.save(); c.lineWidth = .9; c.strokeStyle = '#fff'; c.strokeText(text, tx, ty); c.restore(); c.fillText(text, tx, ty);
+      } else if (text){
         const mx = (P0[0] + P1[0]) / 2, my = (P0[1] + P1[1]) / 2;
         c.font = `700 2.8px ${UIF}`; c.textAlign = 'left'; c.textBaseline = 'middle';
         // beside the arrow, flipped to its left when it would run off the picture
