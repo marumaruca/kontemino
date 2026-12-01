@@ -95,24 +95,16 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .safe::after{content:"";position:absolute;inset:5.6%;border:1px dotted rgba(42,118,184,.45)}
 #ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .stage-hint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--mute);pointer-events:none}
+.cut-tag{position:absolute;left:0;top:0;font:600 20px/1 var(--f-num);color:#1b1f24;background:rgba(255,255,255,.55);padding:5px 9px;border-radius:6px;pointer-events:none;opacity:.75;white-space:nowrap;z-index:1}
 .play-tag{position:absolute;right:12px;top:10px;font:600 12px var(--f-num);color:var(--red);background:var(--raise);border:1px solid var(--line);padding:3px 8px;border-radius:99px}
 
 /* sheet */
 .sheet{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px var(--gut-r) 18px 16px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .note{font-size:12px;line-height:1.6;background:var(--blue-soft);border-radius:8px;padding:9px 11px;display:flex;gap:8px;align-items:flex-start}
 .note button{margin-left:auto;border:0;background:transparent;color:var(--blue);cursor:pointer;font-weight:700;white-space:nowrap}
-.sheet-head{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;border-bottom:2px solid var(--ink);padding-bottom:8px}
-.eyebrow{font:600 11px var(--f-num);letter-spacing:.14em;color:var(--mute);display:block}
-.cutno{font:600 40px/1 var(--f-num);letter-spacing:-.02em}
-.cutmeta{text-align:right;font-size:12px;color:var(--mute);line-height:1.6}
-.cutmeta b{font-family:var(--f-num);color:var(--ink);font-weight:600}
 .fld{display:flex;flex-direction:column;gap:6px}
 .fld>label,.fld>.lab{font-size:12px;font-weight:700;letter-spacing:.04em;display:flex;justify-content:space-between;align-items:baseline}
 .fld small{font-weight:400;color:var(--mute)}
-.dur{display:flex;align-items:center;gap:6px;font-family:var(--f-num)}
-.dur input{width:64px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--raise);font-family:var(--f-num);font-size:16px;text-align:right}
-.dur span{color:var(--mute)}
-.dur .plus{font-size:18px;color:var(--ink)}
 textarea{width:100%;min-height:88px;resize:vertical;border:1px solid var(--line);border-radius:7px;background:var(--raise);padding:8px 10px;line-height:1.6;box-sizing:border-box}
 textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -204,7 +196,6 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
   .sheet{border-left:0;border-top:1px solid var(--line);padding-left:var(--gut-l)}
   .bar .title-in{order:5;flex-basis:100%;max-width:none}
   .stage-hint{display:none}
-  .seg button .lb{display:none}
 }
 @media (prefers-reduced-motion: reduce){ .prog i{transition:none} }
 </style>
@@ -230,11 +221,11 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
   <section class="work">
     <div class="tools" role="toolbar" aria-label="描画ツール">
       <div class="seg">
-        <button type="button" id="tPen" data-tool="pen" aria-pressed="true" title="ペン:線を描く (B)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 13l1-3.5L11 2.5l2.5 2.5L6.5 12z"/><path d="M9.5 4l2.5 2.5"/></svg><span class="lb">ペン</span></button>
-        <button type="button" id="tFill" data-tool="fill" aria-pressed="false" title="塗り:線の下に太いペンで塗る (F)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 13.5c2-.3 3-1.4 3.4-3"/><path d="M5.9 10.5l1.6 1.6 6-6.4a1.6 1.6 0 00-2.2-2.3z"/><path d="M8.5 13.5h5" stroke-width="2.6" stroke-linecap="round" opacity=".45"/></svg><span class="lb">塗り</span></button>
-        <button type="button" id="tEraser" data-tool="eraser" aria-pressed="false" title="消しゴム:なぞった部分を消す (E)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6 13.5h7.5"/><path d="M2.8 9.7l6.4-6.4a1.4 1.4 0 012 0l2.5 2.5a1.4 1.4 0 010 2L8.2 13.3H5.4z"/><path d="M6 6.5l4.5 4.5"/></svg><span class="lb">消しゴム</span></button>
-        <button type="button" id="tLasso" data-tool="lasso" aria-pressed="false" title="投げ縄:囲んだ線を選んで移動・拡大縮小・回転・削除 (L)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2.2 1.8"><path d="M8 2.5c3.3 0 5.8 1.6 5.8 3.7S11.3 10 8 10 2.2 8.3 2.2 6.2 4.7 2.5 8 2.5z"/><path d="M5 9.5c-.6 1.5-.2 3 1.4 4" stroke-dasharray="none"/></svg><span class="lb">投げ縄</span></button>
-        <button type="button" id="tCamera" data-tool="camera" aria-pressed="false" title="カメラ:カットの中にキーを打ち、枠を動かす(拡大縮小・移動・回転) (C)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="1.8" y="3.5" width="12.4" height="9" rx="1"/><rect x="5" y="5.8" width="6" height="4.4" stroke-dasharray="1.6 1.2"/></svg><span class="lb">カメラ</span></button>
+        <button type="button" id="tPen" data-tool="pen" aria-pressed="true" title="ペン:線を描く (B)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 13l1-3.5L11 2.5l2.5 2.5L6.5 12z"/><path d="M9.5 4l2.5 2.5"/></svg></button>
+        <button type="button" id="tFill" data-tool="fill" aria-pressed="false" title="塗り:線の下に太いペンで塗る (F)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 13.5c2-.3 3-1.4 3.4-3"/><path d="M5.9 10.5l1.6 1.6 6-6.4a1.6 1.6 0 00-2.2-2.3z"/><path d="M8.5 13.5h5" stroke-width="2.6" stroke-linecap="round" opacity=".45"/></svg></button>
+        <button type="button" id="tEraser" data-tool="eraser" aria-pressed="false" title="消しゴム:なぞった部分を消す (E)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6 13.5h7.5"/><path d="M2.8 9.7l6.4-6.4a1.4 1.4 0 012 0l2.5 2.5a1.4 1.4 0 010 2L8.2 13.3H5.4z"/><path d="M6 6.5l4.5 4.5"/></svg></button>
+        <button type="button" id="tLasso" data-tool="lasso" aria-pressed="false" title="投げ縄:囲んだ線を選んで移動・拡大縮小・回転・削除 (L)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2.2 1.8"><path d="M8 2.5c3.3 0 5.8 1.6 5.8 3.7S11.3 10 8 10 2.2 8.3 2.2 6.2 4.7 2.5 8 2.5z"/><path d="M5 9.5c-.6 1.5-.2 3 1.4 4" stroke-dasharray="none"/></svg></button>
+        <button type="button" id="tCamera" data-tool="camera" aria-pressed="false" title="カメラ:カットの中にキーを打ち、枠を動かす(拡大縮小・移動・回転) (C)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="1.8" y="3.5" width="12.4" height="9" rx="1"/><rect x="5" y="5.8" width="6" height="4.4" stroke-dasharray="1.6 1.2"/></svg></button>
       </div>
       <div class="swatches" id="swatches" role="group" aria-label="色"></div>
       <label class="size" id="sizeBox"><span id="sizeLab">太さ</span><input id="tSize" type="range" min="0" max="1000" value="300"><output id="tSizeOut">5</output></label>
@@ -263,6 +254,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <div class="selbar clipbar" id="clipBar" hidden><span id="clipName">音声</span><label class="size">音量<input id="clipGain" type="range" min="0" max="200" value="100"></label><output id="clipGainOut">100%</output><button class="btn danger" id="clipDel" type="button" title="この音声クリップを削除 (Delete)">削除</button><button class="btn" id="clipNone" type="button">閉じる</button></div>
       <div class="selbar cambar" id="camBar" hidden><span id="camInfo" title="枠をドラッグで移動・角で拡大縮小・上の丸いつまみで回転(Shiftで15°ごと)。動かした時点にキーが打たれます。枠の外をドラッグすると紙が動きます">0+0</span><button class="btn" id="camKey" type="button" title="今の枠をこの時点のキーにする(止めにも使う)">◆ キー</button><button class="btn" id="camDelKey" type="button" title="この時点のキーを削除 (Delete)">キー削除</button><label class="chk" title="動き始めと終わりをゆっくりにする"><input type="checkbox" id="camEase">フェアリング</label><input type="text" id="camLabel" placeholder="表記(自動)" title="PDFに書く表記。空欄なら動きから自動(PAN・T.U・T.B・ROLL)" maxlength="20" autocomplete="off"><button class="btn danger" id="camClear" type="button" title="このカットのカメラワークを消す">消す</button></div>
       <div class="stage-hint" id="stageHint">ホイールで移動 · Ctrl+ホイールで拡大 · Alt+ドラッグか中ボタンで紙を動かす</div>
+      <div class="cut-tag" id="cutTag" aria-live="polite">1-1 (3+0)</div>
       <div class="play-tag" id="playTag" hidden>PLAY</div>
     </div>
     <div class="tl">
@@ -292,14 +284,6 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
   <aside class="sheet" aria-label="カット情報">
     <div class="note" id="sampleNote" hidden><span>サンプルのコンテです。自由に描き足して試せます。「新規」を押すと白紙から始められます。</span><button type="button" id="noteClose">閉じる</button></div>
-    <div class="sheet-head">
-      <div><span class="eyebrow">CUT</span><span class="cutno" id="cutNo">1</span></div>
-      <div class="cutmeta">パネル <b id="pnlNo">1 / 1</b> · 全 <span id="cutCount">1</span> カット<br>開始 <b id="cutStart">00:00+00</b> · カット尺 <b id="cutDur">3+0</b></div>
-    </div>
-    <div class="fld">
-      <div class="lab">パネルの尺 <small id="durFrames">72コマ</small></div>
-      <div class="dur"><input id="inSec" type="number" min="0" inputmode="numeric" aria-label="秒"><span>秒</span><span class="plus">+</span><input id="inFr" type="number" min="0" max="23" inputmode="numeric" aria-label="コマ"><span>コマ</span></div>
-    </div>
     <div class="fld">
       <label for="inAction">アクションメモ <small>動き・カメラ・効果音</small></label>
       <textarea id="inAction" rows="4" placeholder="例:ミナ、振り返る。カメラ ゆっくりT.U"></textarea>
@@ -338,7 +322,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.6.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.7.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -860,7 +844,13 @@ function layoutPaper(){
   ov.width = Math.max(1, Math.round(r.width * dpr())); ov.height = Math.max(1, Math.round(r.height * dpr()));
   applyView();
 }
-function applyView(){ const k = view.fw / W * view.s; paper.style.transform = `translate(${view.bx + view.tx + PG.x * k}px,${view.by + view.ty + PG.y * k}px) scale(${view.s})`; drawOverlay(); scheduleRes(); }
+function applyView(){ const k = view.fw / W * view.s; paper.style.transform = `translate(${view.bx + view.tx + PG.x * k}px,${view.by + view.ty + PG.y * k}px) scale(${view.s})`; placeCutTag(); drawOverlay(); scheduleRes(); }
+// Keep the "cut-panel (length)" tag at the screen frame's top-left, but always inside the stage.
+function placeCutTag(){
+  const t = $('#cutTag'), r = stage.getBoundingClientRect();
+  const x = clamp(view.bx + view.tx + 8, 8, Math.max(8, r.width - t.offsetWidth - 8)), y = clamp(view.by + view.ty + 8, 8, Math.max(8, r.height - t.offsetHeight - 8));
+  t.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+}
 const ZMIN = .1;
 function zoomAt(px, py, ns){ ns = clamp(ns, ZMIN, 8); const X = (px - (view.bx + view.tx)) / view.s, Y = (py - (view.by + view.ty)) / view.s; view.tx = px - view.bx - X * ns; view.ty = py - view.by - Y * ns; view.s = ns; applyView(); }
 // Show the whole paper (for a normal panel: the screen at its usual size).
@@ -1737,26 +1727,12 @@ $('#clipNone').onclick = () => selectClip(null);
 /* ---------- cut sheet ---------- */
 function renderDetail(){
   const L = loc(selPid); if (!L) return; const { c, ci, p, pi } = L;
-  $('#cutNo').textContent = ci + 1; $('#pnlNo').textContent = `${pi + 1} / ${c.panels.length}`; $('#cutCount').textContent = project.cuts.length;
-  $('#cutStart').textContent = fmtTC(panelStart(p.id)); $('#cutDur').textContent = fmtSK(cutFrames(c));
-  const sec = $('#inSec'), fr = $('#inFr');
-  if (document.activeElement !== sec) sec.value = Math.floor(p.frames / FPS);
-  if (document.activeElement !== fr) fr.value = p.frames % FPS;
-  $('#durFrames').textContent = `${p.frames}コマ`;
+  $('#cutTag').textContent = `${ci + 1}-${pi + 1} (${fmtSK(p.frames)})`;
   for (const [el, key] of [[$('#inAction'), 'action'], [$('#inDialogue'), 'dialogue']]) if (document.activeElement !== el || el.dataset.id !== p.id){ el.value = p[key]; el.dataset.id = p.id; }
   $('#nLeft').disabled = pi === 0; $('#nRight').disabled = pi === c.panels.length - 1;
   $('#cLeft').disabled = ci === 0; $('#cRight').disabled = ci === project.cuts.length - 1;
   $('#cSplit').disabled = pi === 0; $('#cMerge').disabled = ci === 0;
 }
-function durFromInputs(){
-  const p = curPanel(); if (!p) return;
-  const s = Math.max(0, parseInt($('#inSec').value, 10) || 0), f = Math.max(0, parseInt($('#inFr').value, 10) || 0);
-  p.frames = Math.max(1, s * FPS + f); $('#durFrames').textContent = `${p.frames}コマ`; layoutTimeline(); renderDetailMeta(); changed();
-}
-function renderDetailMeta(){ const L = loc(selPid); if (L) $('#cutDur').textContent = fmtSK(cutFrames(L.c)); }
-$('#inSec').addEventListener('input', durFromInputs);
-$('#inFr').addEventListener('input', durFromInputs);
-for (const id of ['#inSec', '#inFr']) $(id).addEventListener('change', () => { const p = curPanel(); if (p){ $('#inSec').value = Math.floor(p.frames / FPS); $('#inFr').value = p.frames % FPS; } });
 $('#inAction').addEventListener('input', e => { const p = curPanel(); if (p){ p.action = e.target.value; changed(); } });
 $('#inDialogue').addEventListener('input', e => { const p = curPanel(); if (p){ p.dialogue = e.target.value; changed(); } });
 
