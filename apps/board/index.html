@@ -152,6 +152,10 @@ textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .ah.l{left:0;border-left:3px solid var(--aclip-b)}
 .ah.r{right:0;border-right:3px solid var(--aclip-b)}
 .clipbar{top:auto;bottom:10px}
+.btn.rec{color:var(--red)}
+.btn.rec.is-on{background:var(--red-soft);border-color:var(--red)}
+#recInfo{min-width:9em;color:var(--mute)}
+#recInfo.is-rec{color:var(--red)}
 .clipbar input[type=range]{width:90px;accent-color:var(--blue)}
 .clipbar output{font-family:var(--f-num);min-width:3em;color:var(--ink)}
 .blk{position:absolute;top:8px;height:92px;box-sizing:border-box;background:var(--block);border:1px solid var(--line);border-radius:6px;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none}
@@ -268,10 +272,11 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       </div>
       <canvas id="ov" aria-hidden="true"></canvas>
       <div class="selbar" id="selBar" hidden><span id="selCount">0本</span><button class="btn danger" id="selDel" type="button" title="選択した線を削除 (Delete)">削除</button><button class="btn" id="selNone" type="button" title="選択を解除 (Esc)">解除</button></div>
-      <div class="selbar clipbar" id="clipBar" hidden><span id="clipName">音声</span><label class="size">音量<input id="clipGain" type="range" min="0" max="200" value="100"></label><output id="clipGainOut">100%</output><button class="btn danger" id="clipDel" type="button" title="この音声クリップを削除 (Delete)">削除</button><button class="btn" id="clipNone" type="button">閉じる</button></div>
+      <div class="selbar clipbar" id="clipBar" hidden><span id="clipName">音声</span><label class="size">音量<input id="clipGain" type="range" min="0" max="200" value="100"></label><output id="clipGainOut">100%</output><button class="btn" id="clipSplit" type="button" title="再生ヘッドの位置でこの音声を2つに分ける">分割</button><button class="btn danger" id="clipDel" type="button" title="この音声クリップを削除 (Delete)">削除</button><button class="btn" id="clipNone" type="button">閉じる</button></div>
       <div class="selbar cambar" id="camBar" hidden><span id="camInfo" title="枠をドラッグで移動・角で拡大縮小・上の丸いつまみで回転(Shiftで15°ごと)。動かした時点にキーが打たれます。枠の外をドラッグすると紙が動きます">0+0</span><button class="btn" id="camKey" type="button" title="今の枠をこの時点のキーにする(止めにも使う)">◆ キー</button><button class="btn" id="camDelKey" type="button" title="この時点のキーを削除 (Delete)">キー削除</button><label class="chk" title="動き始めと終わりをゆっくりにする"><input type="checkbox" id="camEase">フェアリング</label><input type="text" id="camLabel" placeholder="表記(自動)" title="PDFに書く表記。空欄なら動きから自動(PAN・T.U・T.B・ROLL)" maxlength="20" autocomplete="off"><button class="btn danger" id="camClear" type="button" title="このカットのカメラワークを消す">消す</button></div>
       <div class="selbar cambar editbar" id="panelBar" role="toolbar" aria-label="パネル" hidden><span id="panelInfo">パネル 1-1</span><button class="btn" id="nBefore" type="button" title="選んでいるパネルの前に白紙のパネルを追加">＋ 前に追加</button><button class="btn" id="nAfter" type="button" title="選んでいるパネルの後に白紙のパネルを追加">＋ 後に追加</button><button class="btn" id="nDup" type="button" title="選んでいるパネルを複製して後に追加">複製</button><button class="btn" id="nLeft" type="button" title="カットの中で前へ移動">← 前へ移動</button><button class="btn" id="nRight" type="button" title="カットの中で後へ移動">後へ移動 →</button><button class="btn danger" id="nDel" type="button" title="選んでいるパネルを削除">削除</button></div>
       <div class="selbar cambar editbar" id="cutBar" role="toolbar" aria-label="カット" hidden><span id="cutInfo">CUT 1</span><button class="btn" id="cScene" type="button" aria-pressed="false" title="このカットからを新しいシーンにする(最初のカットは常にシーンの始まり)">シーンの始まり</button><button class="btn" id="cBefore" type="button" title="このカットの前に新しいカットを追加">＋ 前に追加</button><button class="btn" id="cAfter" type="button" title="このカットの後に新しいカットを追加">＋ 後に追加</button><button class="btn" id="cLeft" type="button">← 前へ移動</button><button class="btn" id="cRight" type="button">後へ移動 →</button><button class="btn" id="cSplit" type="button" title="選んでいるパネルから後ろを新しいカットにする">ここで分割</button><button class="btn" id="cMerge" type="button" title="このカットのパネルを前のカットの後ろにつなげる">前のカットと結合</button><button class="btn danger" id="cDel" type="button">カットを削除</button></div>
+      <div class="selbar cambar editbar" id="audioBar" role="toolbar" aria-label="音声" hidden><span id="recInfo">録音ボタンで録音を始めます</span><button class="btn" id="aFile" type="button" title="音声ファイルを再生位置に読み込む">ファイル読み込み</button><button class="btn icon rec" id="aRec" type="button" title="録音を開始" aria-label="録音"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="5"/></svg></button><button class="btn icon" id="aPlay" type="button" title="録音した音声を確認" aria-label="再生" disabled><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.8v10.4a.6.6 0 00.9.5l8.2-5.2a.6.6 0 000-1L4.9 2.3a.6.6 0 00-.9.5z"/></svg></button><button class="btn primary" id="aSave" type="button" title="録音した音声を再生位置に置く" disabled>保存</button></div>
       <div class="stage-hint" id="stageHint">ホイールで移動 · Ctrl+ホイールで拡大 · Alt+ドラッグか中ボタンで紙を動かす</div>
       <div class="cut-tag" id="cutTag" aria-live="polite">1-1 (3+0)</div>
       <div class="play-tag" id="playTag" hidden>PLAY</div>
@@ -284,7 +289,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
         <span class="tc-sub">/ <span id="tcTotal">00:00+00</span> · <span id="tcInfo">0カット</span> · 24fps</span>
         <span class="spacer"></span>
         <label class="zoom">表示幅<input id="zoom" type="range" min="12" max="240" value="64"></label>
-        <button class="btn" id="pAudio" type="button" title="音声ファイルを再生位置に読み込む">＋ 音声</button>
+        <button class="btn" id="pAudio" type="button" aria-expanded="false" aria-controls="audioBar" title="音声の録音・読み込み">＋ 音声</button>
         <button class="btn" id="pAddPanel" type="button" aria-expanded="false" aria-controls="panelBar" title="パネルの追加・移動・削除">＋ パネル</button>
         <button class="btn" id="pAdd" type="button" aria-expanded="false" aria-controls="cutBar" title="カットの追加・移動・分割・削除">＋ カット</button>
       </div>
@@ -326,7 +331,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.9.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.10.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -1451,6 +1456,7 @@ function stopAudio(){ for (const s2 of aSources) try { s2.stop(); } catch {} aSo
 async function play(){
   if (playing){ stopPlay(); return; }
   if (act) cancelAct();
+  if (Rec.src){ stopTake(); renderRec(); }
   // resume audio inside the tap/keypress itself (iPad requires it)
   const withAudio = allClips().length > 0; const ctx = withAudio ? audioCtx() : null; if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   const total = totalFrames(); if (playhead >= total - 1) playhead = 0;
@@ -1518,7 +1524,7 @@ function layoutTimeline(){
   layoutAudio(); placePlayhead(); renderTransport(); renderScenes();
 }
 function placePlayhead(follow){
-  const x = fx(playhead); phEl.style.left = x + 'px';
+  const x = fx(playhead); phEl.style.left = x + 'px'; if (selClip) renderSplitBtn();
   if (follow){ const l = tlScroll.scrollLeft, w = tlScroll.clientWidth; if (x > l + w - 40 || x < l) tlScroll.scrollLeft = x - 60; }
 }
 function renderTC(){ $('#tcNow').textContent = fmtTC(playhead); if (!playing){ drawOverlay(); renderCamUI(); } }
@@ -1683,14 +1689,18 @@ async function importAudio(files){
     const a = { id: uid(), name: f.name.replace(/\.[^.]+$/, '').slice(0, 80) || '音声', type: f.type || 'audio/' + ext, ext, blob: f, buf: null, peaks: null, dur: 0 };
     await decodeAsset(a);
     if (!a.buf){ toast(`「${f.name}」は読み込めませんでした。WAV・MP3・M4Aなどを選んでください。`, { ms: 6000 }); continue; }
-    assets.set(a.id, a);
-    const len = Math.max(1, Math.round(a.dur * FPS));
-    const free = ti => project.audio.tracks[ti].clips.every(c => c.start + c.length <= start || c.start >= start + len);
-    const ti = free(0) ? 0 : free(1) ? 1 : 0;
-    const clip = { id: uid(), asset: a.id, start, offset: 0, length: len, gain: 1 };
-    project.audio.tracks[ti].clips.push(clip); last = clip; start += len;
+    last = placeAsset(a, start); start += last.length;
   }
   if (last){ selClip = last.id; changed(); buildAudio(); layoutTimeline(); toast('音声を読み込みました。クリップをドラッグして位置を調整できます。'); }
+}
+// put a decoded sound on A1 (or A2 when A1 is occupied there) at `start`
+function placeAsset(a, start){
+  assets.set(a.id, a);
+  const len = Math.max(1, Math.round(a.dur * FPS));
+  const free = ti => project.audio.tracks[ti].clips.every(c => c.start + c.length <= start || c.start >= start + len);
+  const ti = free(0) ? 0 : free(1) ? 1 : 0;
+  const clip = { id: uid(), asset: a.id, start, offset: 0, length: len, gain: 1 };
+  project.audio.tracks[ti].clips.push(clip); return clip;
 }
 function findClip(id){ for (const x of allClips()) if (x.c.id === id) return x; return null; }
 function renderClipBar(){
@@ -1698,6 +1708,19 @@ function renderClipBar(){
   if (!x) return; const a = assets.get(x.c.asset);
   $('#clipName').textContent = `A${x.ti + 1} · ${a ? a.name : '音声'} · ${fmtTC(x.c.start)}〜 ${fmtSK(x.c.length)}`;
   $('#clipGain').value = Math.round(x.c.gain * 100); $('#clipGainOut').textContent = Math.round(x.c.gain * 100) + '%';
+  renderSplitBtn();
+}
+// the split button works only while the playhead is inside the selected clip
+const canSplit = x => !!x && playhead > x.c.start && playhead < x.c.start + x.c.length;
+function renderSplitBtn(){ const b = $('#clipSplit'); if (b) b.disabled = !canSplit(selClip && findClip(selClip)); }
+function splitClip(){
+  const x = selClip && findClip(selClip); if (!canSplit(x)) return;
+  const c = x.c, cut = playhead - c.start, oldLen = c.length;
+  const b = { id: uid(), asset: c.asset, start: playhead, offset: c.offset + cut, length: oldLen - cut, gain: c.gain };
+  c.length = cut; x.t.clips.splice(x.t.clips.indexOf(c) + 1, 0, b);
+  selClip = b.id; changed(); buildAudio(); layoutTimeline();
+  if (playing && aClock){ playF0 = playhead; aT0 = startAudio(playhead); }
+  toast('音声を分割しました', { action: '元に戻す', ms: 6000, onAction: () => { const y = findClip(b.id); if (y) y.t.clips.splice(y.t.clips.indexOf(b), 1); c.length = oldLen; selClip = c.id; changed(); buildAudio(); layoutTimeline(); } });
 }
 function selectClip(id){ selClip = id; for (const el of tlInner.querySelectorAll('.aclip')) el.classList.toggle('is-sel', el.dataset.clip === id); renderClipBar(); }
 function deleteClip(){
@@ -1745,8 +1768,114 @@ tlInner.addEventListener('pointermove', e => {
 function endAd(e){ if (!ad || ad.pid !== e.pointerId) return; const m = ad.moved; ad = null; if (m){ changed(); if (playing && aClock){ playF0 = playhead; aT0 = startAudio(playhead); } } }
 tlInner.addEventListener('pointerup', endAd);
 tlInner.addEventListener('pointercancel', endAd);
-$('#pAudio').onclick = () => $('#fileAudio').click();
-$('#fileAudio').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) importAudio(fs); };
+$('#fileAudio').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length){ setEditBar(null); importAudio(fs); } };
+$('#clipSplit').onclick = splitClip;
+
+/* ---------- recording (「＋ 音声」 bar) ----------
+   One take at a time: record → listen → record again (discards the take) or save (placed at the playhead).
+   The take is re-encoded to 16-bit WAV so that a file recorded in Chrome (webm/opus) or Safari (mp4/aac) opens anywhere
+   and has no encoder delay. Saved takes are named sound0001, sound0002, ... automatically. */
+const Rec = { stream: null, mr: null, chunks: [], t0: 0, timer: 0, take: null, src: null, busy: false };
+const ICO_REC = '<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="5"/></svg>';
+const ICO_STOP = '<svg viewBox="0 0 16 16" fill="currentColor"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>';
+const ICO_PLAY = '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.8v10.4a.6.6 0 00.9.5l8.2-5.2a.6.6 0 000-1L4.9 2.3a.6.6 0 00-.9.5z"/></svg>';
+const recording = () => !!(Rec.mr && Rec.mr.state !== 'inactive');
+function renderRec(){
+  const on = recording(), info = $('#recInfo');
+  $('#aRec').innerHTML = on ? ICO_STOP : ICO_REC; $('#aRec').classList.toggle('is-on', on);
+  $('#aRec').title = on ? '録音を終了' : Rec.take ? 'もう一度録音(今の録音は消えます)' : '録音を開始';
+  $('#aRec').setAttribute('aria-label', on ? '録音終了' : '録音');
+  $('#aRec').disabled = Rec.busy;
+  $('#aPlay').innerHTML = Rec.src ? ICO_STOP : ICO_PLAY; $('#aPlay').disabled = on || Rec.busy || !Rec.take;
+  $('#aPlay').title = Rec.src ? '確認を止める' : '録音した音声を確認'; $('#aPlay').setAttribute('aria-label', Rec.src ? '停止' : '再生');
+  $('#aSave').disabled = on || Rec.busy || !Rec.take; $('#aFile').disabled = on || Rec.busy;
+  info.classList.toggle('is-rec', on);
+  info.textContent = on ? `● 録音中 ${fmtSK(Math.floor((performance.now() - Rec.t0) / 1000 * FPS))}` : Rec.busy ? '準備中…' : Rec.take ? `録音済み ${fmtSK(Math.max(1, Math.round(Rec.take.dur * FPS)))}` : '録音ボタンで録音を始めます';
+}
+function recMime(){
+  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+  for (const t of ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus']) if (MediaRecorder.isTypeSupported(t)) return t;
+  return '';
+}
+function releaseMic(){ if (Rec.stream){ for (const t of Rec.stream.getTracks()) t.stop(); Rec.stream = null; } }
+function stopTake(){ if (Rec.src){ const s2 = Rec.src; Rec.src = null; s2.onended = null; try { s2.stop(); } catch {} } }
+async function startRec(){
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){ toast('このブラウザでは録音できません。', { ms: 5000 }); return; }
+  const ctx = audioCtx(); if (!ctx){ toast('このブラウザでは音声を扱えません。'); return; }
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  stopTake(); if (playing) stopPlay();
+  Rec.take = null; Rec.busy = true; renderRec();
+  try {
+    Rec.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch (e) {
+    Rec.busy = false; renderRec();
+    toast(e && e.name === 'NotAllowedError' ? 'マイクの使用が許可されていません。ブラウザの設定でマイクを許可してください。' : 'マイクを使えませんでした。', { ms: 6000 }); return;
+  }
+  if (editBar !== 'audio'){ Rec.busy = false; releaseMic(); renderRec(); return; }   // bar closed while asking for the mic
+  const mime = recMime(); let mr;
+  try { mr = mime ? new MediaRecorder(Rec.stream, { mimeType: mime }) : new MediaRecorder(Rec.stream); } catch { mr = new MediaRecorder(Rec.stream); }
+  Rec.mr = mr; Rec.chunks = [];
+  mr.ondataavailable = e => { if (e.data && e.data.size) Rec.chunks.push(e.data); };
+  mr.onstop = () => finishRec(mr);
+  mr.start(); Rec.t0 = performance.now(); Rec.busy = false;
+  clearInterval(Rec.timer); Rec.timer = setInterval(renderRec, 125); renderRec();
+}
+function stopRec(discard){
+  clearInterval(Rec.timer); const mr = Rec.mr; if (!mr) return;
+  if (discard) mr.discard = true; else { Rec.busy = true; }
+  try { mr.stop(); } catch { finishRec(mr); }
+  releaseMic(); renderRec();
+}
+async function finishRec(mr){
+  if (Rec.mr !== mr) return; Rec.mr = null; releaseMic();
+  const chunks = Rec.chunks; Rec.chunks = [];
+  if (mr.discard || !chunks.length){ Rec.busy = false; renderRec(); return; }
+  try {
+    const blob = new Blob(chunks, { type: mr.mimeType || chunks[0].type || 'audio/webm' });
+    const buf = await audioCtx().decodeAudioData(await blob.arrayBuffer());
+    if (!buf.length) throw new Error('empty');
+    Rec.take = { buf, dur: buf.duration };
+  } catch (e) { console.error(e); Rec.take = null; toast('録音を読み込めませんでした。もう一度録音してください。', { ms: 5000 }); }
+  Rec.busy = false; renderRec();
+}
+function playTake(){
+  if (Rec.src){ stopTake(); renderRec(); return; }
+  if (!Rec.take) return; const ctx = audioCtx(); if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  if (playing) stopPlay();
+  const s2 = ctx.createBufferSource(); s2.buffer = Rec.take.buf; s2.connect(ctx.destination);
+  s2.onended = () => { if (Rec.src === s2){ Rec.src = null; renderRec(); } };
+  Rec.src = s2; s2.start(); renderRec();
+}
+// 16-bit PCM WAV, mono (the mic is mono in practice; a stereo take is folded down)
+function wavBlob(buf){
+  const n = buf.length, sr = buf.sampleRate, ch = Math.min(2, buf.numberOfChannels), d = [];
+  for (let c = 0; c < ch; c++) d.push(buf.getChannelData(c));
+  const out = new DataView(new ArrayBuffer(44 + n * 2)), str = (o, t) => { for (let i = 0; i < t.length; i++) out.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); out.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt '); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+  out.setUint32(24, sr, true); out.setUint32(28, sr * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true); str(36, 'data'); out.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++){ let v = 0; for (let c = 0; c < ch; c++) v += d[c][i]; v = clamp(v / ch, -1, 1); out.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true); }
+  return new Blob([out.buffer], { type: 'audio/wav' });
+}
+function nextSoundName(){
+  let m = 0; for (const a of assets.values()){ const r = /^sound(\d+)$/.exec(a.name || ''); if (r) m = Math.max(m, +r[1]); }
+  return 'sound' + String(m + 1).padStart(4, '0');
+}
+function saveTake(){
+  if (!Rec.take || recording() || Rec.busy) return; stopTake();
+  const { buf } = Rec.take, ctx = audioCtx();
+  // keep the decoded buffer at the context's rate so playback and the waveform need no second decode
+  const a = { id: uid(), name: nextSoundName(), type: 'audio/wav', ext: 'wav', blob: wavBlob(buf), buf, dur: buf.duration, peaks: computePeaks(buf) };
+  if (ctx && buf.sampleRate !== ctx.sampleRate) a.buf = null;
+  const clip = placeAsset(a, playhead); Rec.take = null;
+  setEditBar(null); selClip = clip.id; changed(); buildAudio(); layoutTimeline();
+  if (!a.buf) decodeAsset(a).then(() => layoutAudio());
+  toast('録音をタイムラインに置きました。クリップをドラッグして位置を調整できます。');
+}
+$('#pAudio').onclick = () => setEditBar(editBar === 'audio' ? null : 'audio');
+$('#aFile').onclick = () => $('#fileAudio').click();
+$('#aRec').onclick = () => { if (recording()) stopRec(false); else if (!Rec.busy) startRec(); };
+$('#aPlay').onclick = playTake;
+$('#aSave').onclick = saveTake;
 $('#clipGain').addEventListener('input', e => { const x = selClip && findClip(selClip); if (!x) return; x.c.gain = +e.target.value / 100; $('#clipGainOut').textContent = e.target.value + '%'; changed(); });
 $('#clipDel').onclick = deleteClip;
 $('#clipNone').onclick = () => selectClip(null);
@@ -1887,15 +2016,17 @@ $('#cScene').onclick = toggleScene;
 let editBar = null;
 function setEditBar(which){
   editBar = which;
-  $('#panelBar').hidden = which !== 'panel'; $('#cutBar').hidden = which !== 'cut';
-  $('#pAddPanel').setAttribute('aria-expanded', which === 'panel'); $('#pAdd').setAttribute('aria-expanded', which === 'cut');
+  $('#panelBar').hidden = which !== 'panel'; $('#cutBar').hidden = which !== 'cut'; $('#audioBar').hidden = which !== 'audio';
+  $('#pAddPanel').setAttribute('aria-expanded', which === 'panel'); $('#pAdd').setAttribute('aria-expanded', which === 'cut'); $('#pAudio').setAttribute('aria-expanded', which === 'audio');
   stage.classList.toggle('edit-open', !!which);
-  if (which) renderDetail();
+  if (which !== 'audio'){ if (recording()) stopRec(true); stopTake(); }
+  if (which === 'audio') renderRec(); else if (which) renderDetail();
 }
 $('#pAddPanel').onclick = () => setEditBar(editBar === 'panel' ? null : 'panel');
 $('#pAdd').onclick = () => setEditBar(editBar === 'cut' ? null : 'cut');
 document.addEventListener('pointerdown', e => {
-  if (editBar && !e.target.closest('#panelBar, #cutBar, #pAddPanel, #pAdd')) setEditBar(null);
+  // the audio bar stays open (the playhead may be moved before saving a take); it closes with its button, Esc or 保存
+  if (editBar && editBar !== 'audio' && !e.target.closest('#panelBar, #cutBar, #pAddPanel, #pAdd')) setEditBar(null);
 }, true);
 
 /* ---------- tools ---------- */
