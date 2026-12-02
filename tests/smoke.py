@@ -265,6 +265,11 @@ async def main():
             d = await dl.value; await d.save_as(tmp / name); return tmp / name
         pdf = await download('#bPdf', 'out.pdf')
         check('pdf export', pdf.read_bytes()[:5] == b'%PDF-')
+        # scenes: every scene after the first starts a page with its name in the first row; a cover sheet comes first
+        lay = await ev("(() => { const P = pdfPages(LAYOUTS.portrait); return { pages: P.length, heads: P.flatMap((pg, i) => pg.filter(it => it.scene).map(it => [i, it.r0, pg.indexOf(it)])), firsts: P.map(pg => pg.find(it => !it.scene)).map(it => it && it.e.pi === 0 && (it.e.ci === 0 || !!it.e.c.scene)), nsc: scenes().length }; })()")
+        check('pdf scene page breaks', len(lay['heads']) == lay['nsc'] - 1 and all(h[1] == 0 and h[2] == 0 for h in lay['heads']), str(lay))
+        raw = pdf.read_bytes()
+        check('pdf cover + page labels', f"/Count {lay['pages'] + 1} ".encode() in raw and b'/PageLabels' in raw)
         mp4 = await download('#bMp4', 'out.mp4', True)
         check('mp4 export', mp4.stat().st_size > 1000)
         if shutil.which('ffprobe'):

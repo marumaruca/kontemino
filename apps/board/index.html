@@ -354,7 +354,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.12.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.13.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -2833,8 +2833,11 @@ async function encodeMP4(ov, onProgress, isCancelled, withAudio){
 
 /* ---------- PDF (storyboard sheets) ---------- */
 // Japanese storyboard sheet: A4 portrait, 5 rows per page.
+// Everything a company template may later change lives here: column labels and widths, where the page number goes,
+// and the size of the scene-name row's text. The drawing code reads only these values.
 const LAYOUTS = {
-  portrait: { label: 'A4縦 · 1ページ5段', wmm: 210, hmm: 297, rows: 5, cutW: 12, secW: 15, font: 3.2 }
+  portrait: { label: 'A4縦 · 1ページ5段', wmm: 210, hmm: 297, rows: 5, cutW: 12, secW: 15, font: 3.2,
+    cols: ['CUT', '画面', 'アクションメモ', '台詞', '秒'], pageNo: 'top', sceneFont: 5.6 }
 };
 // Page geometry shared by the layout pass and the drawing pass (mm).
 function pdfGeom(L){
@@ -2849,7 +2852,7 @@ function pdfGeom(L){
    (all keys on the cut's first panel, the last key on its other panels), at the screen's scale on the sheet:
    a tall picture runs down over several rows; a wide one extends over the note columns (up to 秒) and its notes
    go in an extra row below. Rows of one panel never split across pages. */
-function pdfItem(e, L, G){
+function pdfItem(e, L, G, maxRows = L.rows){
   const pg = paperOf(e.p), hasText = !!(e.p.action.trim() || e.p.dialogue.trim());
   const K = camKeys(e.c), keys = K.length ? K : [{ f: 0, ...CAM0 }];
   const shown = !(K.length || e.c.panels.some(isBigPaper)) ? [] : e.pi === 0 ? keys : [keys[keys.length - 1]];
@@ -2861,17 +2864,27 @@ function pdfItem(e, L, G){
   // rows the picture needs at the screen's scale; a wide picture shrinks to fit the width but never grows taller
   const need = Math.max(1, Math.ceil(vr.h / H - .15));
   const fit = rows => Math.min(G.picW / W, maxW / vr.w, (G.rowH * Math.min(rows, need) - 4) / vr.h);
-  let k = fit(L.rows), wide = vr.w * k > G.picW + .01;
-  if (wide && hasText){ k = fit(L.rows - 1); wide = vr.w * k > G.picW + .01; }
+  let k = fit(maxRows), wide = vr.w * k > G.picW + .01;
+  if (wide && hasText){ k = fit(maxRows - 1); wide = vr.w * k > G.picW + .01; }
   const pw = vr.w * k, ph = vr.h * k;
-  const picRows = clamp(Math.ceil((ph + 4) / G.rowH - 1e-6), 1, L.rows);
+  const picRows = clamp(Math.ceil((ph + 4) / G.rowH - 1e-6), 1, maxRows);
   const noteRow = wide && hasText ? picRows : 0;
   return { e, pg, vr, shown, k, pw, ph, wide, picRows, noteRow, n: Math.max(picRows, noteRow + (noteRow ? 1 : 0)) };
 }
+/* A new scene (not the first) starts on a new page, leaving the rest of the previous page blank, and its name takes
+   the first row. The cut after it then has one row fewer, so it never gets pushed off the scene's first page. */
 function pdfPages(L){
-  const G = pdfGeom(L), pages = []; let cur = [], used = 0;
+  const G = pdfGeom(L), pages = []; let cur = [], used = 0, scIdx = 0;
   for (const e of flat()){
-    const it = pdfItem(e, L, G);
+    let max = L.rows;
+    if (e.pi === 0 && (e.ci === 0 || e.c.scene)){
+      const name = sceneLabel(e.c.scene || { name: '' }, scIdx++);
+      if (e.ci > 0){
+        if (cur.length){ pages.push(cur); cur = []; used = 0; }
+        cur.push({ scene: name, r0: 0, n: 1 }); used = 1; max = L.rows - 1;
+      }
+    }
+    const it = pdfItem(e, L, G, max);
     if (used + it.n > L.rows && cur.length){ pages.push(cur); cur = []; used = 0; }
     it.r0 = used; used += it.n; cur.push(it);
   }
@@ -2887,7 +2900,7 @@ function arrowTo(c, x0, y0, x1, y1, head){
 // consecutive keys and PAN / T.U / T.B / ROLL (or the user's label). Its later panels show only the last key's frame.
 function drawPdfCamera(c, items){
   for (const it of items){
-    if (!it.shown.length) continue;
+    if (it.scene || !it.shown.length) continue;
     const cut = it.e.c, keys = it.shown, first = it.e.pi === 0, multi = camKeys(cut).length > 1;
     const pts = keys.map(k => camCorners(k).map(([x, y]) => [it.px + (x - it.vr.x) * it.k, it.py + (y - it.vr.y) * it.k]));
     c.save(); c.beginPath(); c.rect(it.px - .3, it.py - .3, it.pw + .6, it.ph + .6); c.clip();
@@ -2947,11 +2960,11 @@ function renderPdfPage(L, items, pageNo, pageCount, dpi){
   c.fillStyle = ink; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
   c.font = `700 5px ${UIF}`; c.fillText(project.title.trim() || '無題', M, M + 6.5, availW * .6);
   c.font = `500 2.6px ${UIF}`; c.fillStyle = soft; c.fillText(`総尺 ${fmtSK(totalFrames())}(${fmtTC(totalFrames())})· 全${project.cuts.length}カット · 1920×1080 · 24fps`, M, M + 10.5);
-  c.textAlign = 'right'; c.fillStyle = ink; c.font = `600 4px ${MONOF}`; c.fillText(`No. ${pageNo} / ${pageCount}`, M + availW, M + 6.5);
   const yEnd = y0 + thH + rowH * L.rows;
+  c.textAlign = 'right'; c.fillStyle = ink; c.font = `600 4px ${MONOF}`; c.fillText(`No. ${pageNo} / ${pageCount}`, M + availW, L.pageNo === 'bottom' ? yEnd + 5 : M + 6.5);
   c.fillStyle = '#eef1f4'; c.fillRect(M, y0, availW, thH);
   c.fillStyle = ink; c.font = `700 2.9px ${UIF}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  ['CUT', '画面', 'アクションメモ', '台詞', '秒'].forEach((t, i) => c.fillText(t, colX[i] + colW[i] / 2, y0 + thH / 2 + .2));
+  L.cols.forEach((t, i) => c.fillText(t, colX[i] + colW[i] / 2, y0 + thH / 2 + .2));
   c.strokeStyle = rule; c.lineWidth = .3;
   c.strokeRect(M, y0, availW, yEnd - y0);
   for (let i = 1; i < 5; i++){ c.beginPath(); c.moveTo(colX[i], y0); c.lineTo(colX[i], yEnd); c.stroke(); }
@@ -2961,12 +2974,20 @@ function renderPdfPage(L, items, pageNo, pageCount, dpi){
   items.forEach((it, i) => {
     const y = y0 + thH + rowH * (it.r0 + it.n), nx = items[i + 1];
     if (it.r0 + it.n >= L.rows) return;
-    if (nx && nx.e.c === it.e.c){ c.save(); c.lineWidth = .15; c.setLineDash([1, .8]); c.beginPath(); c.moveTo(colX[1], y); c.lineTo(colX[4], y); c.stroke(); c.restore(); }
+    if (nx && !it.scene && !nx.scene && nx.e.c === it.e.c){ c.save(); c.lineWidth = .15; c.setLineDash([1, .8]); c.beginPath(); c.moveTo(colX[1], y); c.lineTo(colX[4], y); c.stroke(); c.restore(); }
     else { c.lineWidth = .3; c.beginPath(); c.moveTo(M, y); c.lineTo(M + availW, y); c.stroke(); }
   });
   for (let r = used + 1; r < L.rows; r++){ const y = y0 + thH + rowH * r; c.lineWidth = .3; c.beginPath(); c.moveTo(M, y); c.lineTo(M + availW, y); c.stroke(); }
   let pageSum = 0;
   for (const it of items){
+    if (it.scene){
+      // the scene's name across the whole row (no column rules), larger than the notes
+      const y = y0 + thH + rowH * it.r0;
+      c.fillStyle = '#fff'; c.fillRect(M + .2, y + .2, availW - .4, rowH - .4);
+      c.fillStyle = ink; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = `700 ${L.sceneFont}px ${UIF}`;
+      c.fillText(it.scene, M + 4, y + rowH / 2, availW - 8);
+      continue;
+    }
     const e = it.e, y = y0 + thH + rowH * it.r0, spanH = rowH * it.n, last = e.pi === e.c.panels.length - 1;
     if (e.pi === 0){
       c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = `600 4.6px ${MONOF}`;
@@ -2998,8 +3019,48 @@ function renderPdfPage(L, items, pageNo, pageCount, dpi){
   drawPdfCamera(c, items);
   const fy = yEnd + 5;
   c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.fillStyle = ink; c.font = `700 3.2px ${UIF}`;
-  c.fillText(`このページ計  ${fmtSK(pageSum)}`, M + availW, fy);
+  c.fillText(`このページ計  ${fmtSK(pageSum)}`, M + availW - (L.pageNo === 'bottom' ? 30 : 0), fy);
   c.textAlign = 'left'; c.fillStyle = soft; c.font = `400 2.4px ${UIF}`; c.fillText(`${APP_NAME} ${APP_VERSION}`, M, fy);
+  return cv;
+}
+/* Cover: a plain sheet before page 1 (not counted in the page numbers) with the file name and the scene table
+   (each scene's name, cut count and length, then the totals). A very long scene list continues on more cover sheets. */
+function coverRows(L){ return Math.floor((L.hmm - 2 * 8 - 70 - 20) / 8) - 2; }
+function renderPdfCover(L, list, from, dpi){
+  const k = dpi / 25.4, M = 8, ink = '#18212a', soft = '#5a6876', rule = '#3a434c';
+  const cv = Object.assign(document.createElement('canvas'), { width: Math.round(L.wmm * k), height: Math.round(L.hmm * k) });
+  const c = cv.getContext('2d'); c.scale(k, k);
+  c.fillStyle = '#fff'; c.fillRect(0, 0, L.wmm, L.hmm);
+  const cx = L.wmm / 2, tw = Math.min(150, L.wmm - 2 * M - 20), tx = cx - tw / 2;
+  c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.font = `700 9px ${UIF}`; c.fillText(baseName(), cx, M + 48, L.wmm - 2 * M - 10);
+  c.font = `500 3.2px ${UIF}`; c.fillStyle = soft; c.fillText(`総尺 ${fmtSK(totalFrames())}(${fmtTC(totalFrames())})· 全${project.cuts.length}カット · 1920×1080 · 24fps`, cx, M + 58);
+  const rh = 8, nW = 30, dW = 34, nameW = tw - nW - dW, y0 = M + 70;
+  const rows = list.slice(from, from + coverRows(L)), lastSheet = from + rows.length >= list.length;
+  let y = y0;
+  c.fillStyle = '#eef1f4'; c.fillRect(tx, y, tw, rh);
+  c.fillStyle = ink; c.font = `700 3.4px ${UIF}`; c.textBaseline = 'middle';
+  c.textAlign = 'left'; c.fillText('シーン', tx + 3, y + rh / 2);
+  c.textAlign = 'right'; c.fillText('カット数', tx + nameW + nW - 3, y + rh / 2); c.fillText('尺', tx + tw - 3, y + rh / 2);
+  y += rh;
+  c.font = `500 3.8px ${UIF}`;
+  rows.forEach((s, i) => {
+    c.fillStyle = ink; c.textAlign = 'left'; c.fillText(sceneLabel(s, from + i), tx + 3, y + rh / 2, nameW - 6);
+    c.textAlign = 'right'; c.fillText(`${s.cuts}`, tx + nameW + nW - 3, y + rh / 2);
+    c.font = `600 3.8px ${MONOF}`; c.fillText(fmtSK(s.frames), tx + tw - 3, y + rh / 2); c.font = `500 3.8px ${UIF}`;
+    c.strokeStyle = '#c3cad1'; c.lineWidth = .15; c.beginPath(); c.moveTo(tx, y + rh); c.lineTo(tx + tw, y + rh); c.stroke();
+    y += rh;
+  });
+  if (lastSheet){
+    c.strokeStyle = rule; c.lineWidth = .3; c.beginPath(); c.moveTo(tx, y); c.lineTo(tx + tw, y); c.stroke();
+    c.fillStyle = ink; c.font = `700 3.8px ${UIF}`; c.textAlign = 'left'; c.fillText('合計', tx + 3, y + rh / 2);
+    c.textAlign = 'right'; c.fillText(`${project.cuts.length}`, tx + nameW + nW - 3, y + rh / 2);
+    c.font = `700 3.8px ${MONOF}`; c.fillText(fmtSK(totalFrames()), tx + tw - 3, y + rh / 2);
+    y += rh;
+  }
+  c.strokeStyle = rule; c.lineWidth = .3; c.strokeRect(tx, y0, tw, y - y0);
+  c.beginPath(); for (const x of [tx + nameW, tx + nameW + nW]){ c.moveTo(x, y0); c.lineTo(x, y); } c.stroke();
+  c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = soft; c.font = `400 2.4px ${UIF}`; c.fillText(`${APP_NAME} ${APP_VERSION}`, M, L.hmm - M);
   return cv;
 }
 function pdfText(s){
@@ -3007,13 +3068,15 @@ function pdfText(s){
   for (const ch of s){ const cp = ch.codePointAt(0); if (cp > 0xffff){ const v = cp - 0x10000; h += (0xD800 + (v >> 10)).toString(16).padStart(4, '0') + (0xDC00 + (v & 0x3ff)).toString(16).padStart(4, '0'); } else h += cp.toString(16).padStart(4, '0'); }
   return `<${h.toUpperCase()}>`;
 }
-function buildPDF(pages, pw, ph, title){
+function buildPDF(pages, pw, ph, title, coverCount = 0){
   const enc = new TextEncoder(); const parts = []; let pos = 0; const offs = [];
   const push = d => { const u = typeof d === 'string' ? enc.encode(d) : d; parts.push(u); pos += u.length; };
   const obj = i => { offs[i] = pos; push(`${i} 0 obj\n`); };
   push('%PDF-1.4\n'); push(new Uint8Array([37, 226, 227, 207, 211, 10]));
   const n = pages.length;
-  obj(1); push('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  // page labels: the cover sheets show as 表紙 in PDF viewers and the storyboard pages are numbered from 1
+  const labels = coverCount ? ` /PageLabels << /Nums [0 << /P ${pdfText('表紙')} >> ${coverCount} << /S /D >>] >>` : '';
+  obj(1); push(`<< /Type /Catalog /Pages 2 0 R${labels} >>\nendobj\n`);
   obj(2); push(`<< /Type /Pages /Kids [${pages.map((_, k) => `${4 + k * 3} 0 R`).join(' ')}] /Count ${n} >>\nendobj\n`);
   obj(3); push(`<< /Title ${pdfText(title)} /Creator ${pdfText(`${APP_NAME} ${APP_VERSION}`)} >>\nendobj\n`);
   pages.forEach((pg, k) => {
@@ -3031,16 +3094,20 @@ function buildPDF(pages, pw, ph, title){
 async function makePDF(layoutKey, onProgress){
   const L = LAYOUTS[layoutKey];
   if (act) cancelAct();
-  await ensureBgAll(); await ensureFonts(allText());
+  const list = scenes();
+  await ensureBgAll(); await ensureFonts(allText() + baseName() + list.map((s, i) => sceneLabel(s, i)).join('') + '表紙シーン合計数');
   const sheets = pdfPages(L), pageCount = sheets.length, pages = [];
-  for (let p = 0; p < pageCount; p++){
-    const cv = renderPdfPage(L, sheets[p], p + 1, pageCount, 200);
+  const covers = []; for (let i = 0; i < list.length; i += coverRows(L)) covers.push(i);
+  const total = covers.length + pageCount;
+  const add = async cv => {
     const b = await canvasBlob(cv, 'image/jpeg', .9);
     pages.push({ bytes: new Uint8Array(await b.arrayBuffer()), w: cv.width, h: cv.height });
-    onProgress((p + 1) / pageCount); await nextFrame();
-  }
+    onProgress(pages.length / total); await nextFrame();
+  };
+  for (const from of covers) await add(renderPdfCover(L, list, from, 200));
+  for (let p = 0; p < pageCount; p++) await add(renderPdfPage(L, sheets[p], p + 1, pageCount, 200));
   const pt = mm => +(mm / 25.4 * 72).toFixed(2);
-  return buildPDF(pages, pt(L.wmm), pt(L.hmm), project.title.trim() || '絵コンテ');
+  return buildPDF(pages, pt(L.wmm), pt(L.hmm), project.title.trim() || '絵コンテ', covers.length);
 }
 
 /* ---------- export dialogs ---------- */
