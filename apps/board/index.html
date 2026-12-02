@@ -3023,7 +3023,6 @@ function renderPdfPage(L, items, pageNo, pageCount, dpi){
   const fy = yEnd + 5;
   c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.fillStyle = ink; c.font = `700 3.2px ${UIF}`;
   c.fillText(fmtSK(pageSum), M + availW - (L.pageNo === 'bottom' ? 30 : 0), fy);
-  c.textAlign = 'left'; c.fillStyle = soft; c.font = `400 2.4px ${UIF}`; c.fillText(`${APP_NAME} ${APP_VERSION}`, M, fy);
   return cv;
 }
 /* Cover: a plain sheet before page 1 (not counted in the page numbers) with the file name and the scene table
@@ -3062,7 +3061,6 @@ function renderPdfCover(L, list, from, dpi){
   }
   c.strokeStyle = rule; c.lineWidth = .3; c.strokeRect(tx, y0, tw, y - y0);
   c.beginPath(); for (const x of [tx + nameW, tx + nameW + nW]){ c.moveTo(x, y0); c.lineTo(x, y); } c.stroke();
-  c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = soft; c.font = `400 2.4px ${UIF}`; c.fillText(`${APP_NAME} ${APP_VERSION}`, M, L.hmm - M);
   return cv;
 }
 function pdfText(s){
