@@ -22,6 +22,7 @@ audio/<assetId>.<ext>     音声素材の元ファイル(読み込んだバイ�
   "title": "作品タイトル",
   "fps": 24, "width": 1920, "height": 1080,
   "overlay": { "cut": true, "tc": true, "dialogue": true, "action": true },
+  "palette": ["#1b1f24", "#5c636b", "#c4c9cf", "#d6453d", "#e8892f", "#3d9a50", "#3f8fd8", "#2b4fb8"],
   "cuts": [
     { "id": "c...", "panels": [
       { "id": "c...", "frames": 72, "action": "アクションメモ", "dialogue": "台詞",
@@ -48,6 +49,7 @@ audio/<assetId>.<ext>     音声素材の元ファイル(読み込んだバイ�
 | `app` | 常に `"konte-desk"`(旧名。互換性のため変えない) |
 | `version` | 形式の版。現在 4 |
 | `overlay` | MP4・プレビューに焼き込む情報(カット番号・タイムコード・台詞・アクションメモ) |
+| `palette`(任意) | 作画の8色のパレット。`"#rrggbb"`(小文字)を8つ、パレットの左から順に。初期のパレットと同じなら書かない(省略時は上の例の初期の8色)。線・塗りの色は各線に直接書かれている(vectors の `c`)ので、パレットを変えても描いた絵の色は変わらない |
 | `cuts[]` | カットの並び。カット尺 = `panels[].frames` の合計 |
 | `cuts[].panels[]` | 1枚以上。`frames` はコマ数(24fps)で1以上の整数。タイムラインのドラッグは6の倍数に丸めるが、値としては任意の整数を許す |
 | panel `paper`(任意) | パネルの画用紙(描ける範囲)。座標は 1920×1080 の画面のピクセル。必ず画面 (0,0)-(1920,1080) を含み、各方向に最大3画面(x・y は -5760/-3240 以上、右端・下端は 7680/4320 以下)。省略時は画面と同じ大きさ。PDF では画面と同じ縮尺で描き、縦に長ければ複数行を使い、横に長ければ注釈欄まで広げて注釈を下の行に書く |
@@ -87,6 +89,8 @@ audio/<assetId>.<ext>     音声素材の元ファイル(読み込んだバイ�
 
 - 下絵に `under` のないファイル(0.11.0 以前): 画像(1920×1080 の PNG)を画面いっぱいに置く。0.11.0 以前のアプリで 0.12.0 以降のファイルを開くと、下絵は画面いっぱいに引き伸ばされ、JPEG の下絵は読み込まれない。
 
+- `palette` のないファイル(0.14.1 以前): 初期の8色のパレットを使う。0.14.1 以前のアプリで 0.15.0 以降のファイルを開くと、パレットは初期の8色に戻る(描いた絵の色はそのまま)。保存し直すと `palette` は失われる。
+
 - `scene` のないファイル(0.8.0 以前): 最初のカットだけがシーンの始まり(全体で1シーン)になる。0.8.0 以前のアプリで開いて保存し直すと `scene` は失われる。
 - version 3: そのまま読める(`paper` と `camera` がないもの = 画面の大きさの画用紙・カメラFIX)。なお version 3 までのアプリで version 4 のファイルを開くと、画用紙とカメラワークは失われる。
 
@@ -96,13 +100,13 @@ audio/<assetId>.<ext>     音声素材の元ファイル(読み込んだバイ�
 
 ## 端末内の自動保存(参考)
 
-IndexedDB `konte-desk`(DB version 3): `meta`(`project` = project.json の文字列、`unsavedFile`)、`vectors`(panelId → `{line, fill, bgT}`、`p` は Float32Array、`bgT` は下絵の置き方 `{x, y, w, h, r, f}` または null)、`images`(panelId → Blob)、`audio`(assetId → Blob)。ツール設定は localStorage `konte.tools`。どちらもURL(オリジン)ごとに分かれる。
+IndexedDB `konte-desk`(DB version 3): `meta`(`project` = project.json の文字列、`unsavedFile`)、`vectors`(panelId → `{line, fill, bgT}`、`p` は Float32Array、`bgT` は下絵の置き方 `{x, y, w, h, r, f}` または null)、`images`(panelId → Blob)、`audio`(assetId → Blob)。ツール設定は localStorage `konte.tools`(ペン・塗りはパレットの何番目の色か `slot` を記憶し、色はプロジェクトのパレットから取る)。どちらもURL(オリジン)ごとに分かれる。
 
 ## 担当(案) — 2アプリ構成
 
 | データ | 書き換えるアプリ | 備考 |
 | --- | --- | --- |
-| カット・パネルの構成と尺、絵(vectors・images)、アクションメモ、画用紙(`paper`)、カメラワーク(`camera`)、シーン(`scene`) | 制作アプリ | |
+| カット・パネルの構成と尺、絵(vectors・images)、アクションメモ、画用紙(`paper`)、カメラワーク(`camera`)、シーン(`scene`)、パレット(`palette`) | 制作アプリ | |
 | 脚本(今後追加: マークダウン)、音声素材の録音・生成と管理 | 脚本アプリ | 形式は脚本アプリ着手時に提案 |
 | 台詞 | 未決定 | 脚本から流し込むか、制作アプリで書くか要相談 |
 | 音声クリップの配置(tracks) | 未決定 | 現状は制作アプリで配置 |

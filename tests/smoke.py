@@ -78,7 +78,7 @@ async def main():
         await page.click('#tPaper'); await page.wait_for_selector('dialog[open]')
         await page.select_option('dialog select[data-k="up"]', '1'); await page.click('dialog .btn.primary'); await page.wait_for_timeout(300)
         check('paper enlarged', await ev('JSON.stringify(curPanel().paper)') == '{"x":0,"y":-1080,"w":1920,"h":2160}')
-        await page.keyboard.press('c')
+        await page.keyboard.press('k')
         async def stage_pt(expr):
             return await ev(f"(() => {{ const m = paperMap(), h = camHandles(camCtx().cam, m), r = stage.getBoundingClientRect(), q = {expr}; return [q[0] + r.left, q[1] + r.top]; }})()")
         async def drag(a, b):
@@ -141,6 +141,20 @@ async def main():
         P = await ev(f"toFrame({cx0 + 50}, {cy0 + 20})"); Q = await ev(f"(() => {{ const m = paperMap(), [x, y] = [m.ox + {P[0]} * m.sc, m.oy + {P[1]} * m.sc], c = Math.cos(view.rot), s = Math.sin(view.rot), dx = x - view.cw / 2, dy = y - view.ch / 2, r = stage.getBoundingClientRect(); return [r.left + view.cw / 2 + c * dx - s * dy, r.top + view.ch / 2 + s * dx + c * dy]; }})()")
         check('rotated view maps pointer to paper', abs(Q[0] - cx0 - 50) < .01 and abs(Q[1] - cy0 - 20) < .01, str(Q))
         await page.click('#tFit'); check('全体 resets the rotation', await ev('view.rot') == 0)
+        # Windows: wheel zooms in 0.1x steps, Shift+drag moves the paper, C / V turn the view 5°
+        await page.mouse.move(cx0, cy0); s0 = await ev('view.s')
+        await page.mouse.wheel(0, -100); await page.wait_for_timeout(50); s1 = await ev('view.s')
+        await page.mouse.wheel(0, -100); await page.wait_for_timeout(50); s2 = await ev('view.s')
+        await page.mouse.wheel(0, 100); await page.wait_for_timeout(50); s3 = await ev('view.s')
+        check('wheel zooms in 0.1 steps', abs(s1 * 10 - round(s1 * 10)) < 1e-9 and s1 > s0 and abs(s2 - s1 - .1) < 1e-9 and abs(s3 - s1) < 1e-9, f'{s0} {s1} {s2} {s3}')
+        n_line = await ev('artOf(selPid).line.length'); tx0 = await ev('view.tx')
+        await page.keyboard.down('Shift'); await page.mouse.down(); await page.mouse.move(cx0 + 60, cy0 + 30, steps=5); await page.mouse.up(); await page.keyboard.up('Shift')
+        check('shift+drag pans, does not draw', await ev('artOf(selPid).line.length') == n_line and abs(await ev('view.tx') - tx0 - 60) < 1)
+        await page.keyboard.press('c'); await page.keyboard.press('c'); r1 = await ev('view.rot')
+        await page.keyboard.press('v'); r2 = await ev('view.rot')
+        check('C / V rotate 5°', abs(r1 + math.radians(10)) < 1e-9 and abs(r2 + math.radians(5)) < 1e-9 and await ev('Ed.tool') != 'camera', f'{r1} {r2}')
+        await page.keyboard.press('k'); check('K = camera tool', await ev('Ed.tool') == 'camera'); await page.keyboard.press('b')
+        await page.click('#tFit')
         # two-finger tap = undo, three-finger tap = pen <-> eraser
         await page.mouse.move(cx0 - 50, cy0 - 50); await page.mouse.down(); await page.mouse.move(cx0 + 50, cy0 - 20, steps=6); await page.mouse.up()
         n_line = await ev('artOf(selPid).line.length')
@@ -180,7 +194,7 @@ async def main():
         await ev('Ed.undo(); Ed.undo()'); await page.keyboard.press('b')
         await ev("selectPanel('%s', true)" % src_pid)
         # 2-1: grabbing the camera frame's right edge moves it sideways only, the top edge up and down only
-        await page.keyboard.press('c')
+        await page.keyboard.press('k')
         cam0 = await ev('pickCam(camCtx().cam)')
         edge = await ev("(() => { const m = paperMap(), c = camCtx().cam, r = stage.getBoundingClientRect(); return [r.left + m.ox + (c.x + W * c.s / 2) * m.sc, r.top + m.oy + c.y * m.sc]; })()")
         check('right edge hit = sideways', await ev(f"hitCam(...stageXY({edge[0]}, {edge[1]}), false)") == 'moveX')
@@ -314,7 +328,17 @@ async def main():
             total = await ev('totalFrames()')
             check('mp4 frames = total', f'video,{total}' in out, out.strip().replace('\n', ' '))
             check('mp4 has audio', 'audio' in out)
-        sig = 'JSON.stringify([project.cuts.map(c => [c.camera || null, c.panels.map(p => [p.frames, artOf(p.id).line.length, p.paper || null, artOf(p.id).bg ? [artOf(p.id).bg.type, roundUnder(bgTOf(artOf(p.id)))] : null]), c.scene || null]), allClips().map(x => [x.c.start, x.c.length])])'
+        # palette: two clicks on a swatch open the HSV bar; 確定 changes the colour and keeps it in the project
+        await page.click('#swatches .sw:nth-child(4)'); await page.click('#swatches .sw:nth-child(4)')
+        check('palette bar opens', await ev("editBar === 'pal' && !$('#palBar').hidden && $('#palHOut').textContent !== ''"))
+        await ev("(() => { const h = $('#palH'); h.value = 200; h.dispatchEvent(new Event('input')); })()")
+        check('cancel keeps the palette', await ev("(() => { $('#palCancel').click(); return !project.palette && editBar === null; })()"))
+        await page.click('#swatches .sw:nth-child(4)'); await page.wait_for_timeout(500); await page.click('#swatches .sw:nth-child(4)'); await page.click('#swatches .sw:nth-child(4)')
+        await ev("(() => { const h = $('#palH'); h.value = 200; h.dispatchEvent(new Event('input')); })()")
+        new_c = await ev("palEdit.c"); await page.click('#palOk')
+        check('palette changed', await ev('project.palette && project.palette[3]') == new_c and await ev("toolCfg.pen.slot === 3 && toolCfg.pen.color === '%s'" % new_c), new_c)
+        check('old files keep the default palette', await ev("!normalize({ cuts: [] }).palette && !normalize({ cuts: [], palette: ['#000'] }).palette"))
+        sig = 'JSON.stringify([project.palette || null, project.cuts.map(c => [c.camera || null, c.panels.map(p => [p.frames, artOf(p.id).line.length, p.paper || null, artOf(p.id).bg ? [artOf(p.id).bg.type, roundUnder(bgTOf(artOf(p.id)))] : null]), c.scene || null]), allClips().map(x => [x.c.start, x.c.length])])'
         before = await ev(sig)
         z = await download('#bSave', 'project.zip')
         await page.click('#bNew'); await page.click('dialog .btn:nth-child(2)'); await page.wait_for_timeout(300)
