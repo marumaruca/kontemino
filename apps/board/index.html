@@ -331,7 +331,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.10.2';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.11.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -1557,9 +1557,36 @@ function seekCut(cut, f){
   const e = at(playhead); if (e.p.id !== selPid) selectPanel(e.p.id, false);
   renderTC();
 }
+/* Audio scrubbing: while the playhead is dragged (not during playback), each new frame plays a short slice of A1/A2 there.
+   A new slice cuts the previous one off, so holding still goes quiet and moving fast sounds like a tape being dragged. */
+const SCRUB_LEN = 2 / FPS, SCRUB_FADE = .006;
+let scrubSrc = [], scrubF = -1;
+function stopScrubAudio(){ for (const s2 of scrubSrc) try { s2.stop(); } catch {} scrubSrc = []; }
+function scrubAudio(f){
+  if (playing || f === scrubF) return;
+  const ctx = actx; if (!ctx || ctx.state !== 'running') return;
+  scrubF = f; stopScrubAudio(); const t0 = ctx.currentTime + .005;
+  project.audio.tracks.forEach(t => {
+    if (t.mute) return;
+    for (const c of t.clips){
+      if (f < c.start || f >= c.start + c.length) continue;
+      const a = assets.get(c.asset); if (!a || !a.buf) continue;
+      const off = (c.offset + f - c.start) / FPS, len = Math.min(SCRUB_LEN, (c.start + c.length - f) / FPS);
+      const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = a.buf; src.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(c.gain, t0 + SCRUB_FADE);
+      g.gain.setValueAtTime(c.gain, t0 + len - SCRUB_FADE); g.gain.linearRampToValueAtTime(0, t0 + len);
+      try { src.start(t0, off, len); scrubSrc.push(src); } catch {}
+    }
+  });
+}
 let scrub = null;
-ruler.addEventListener('pointerdown', e => { e.preventDefault(); scrub = e.pointerId; ruler.setPointerCapture(e.pointerId); setPlayheadFromX(e.clientX); });
-ruler.addEventListener('pointermove', e => { if (scrub === e.pointerId) setPlayheadFromX(e.clientX); });
+ruler.addEventListener('pointerdown', e => {
+  e.preventDefault(); scrub = e.pointerId; ruler.setPointerCapture(e.pointerId); scrubF = -1;
+  // resume inside the touch itself (iPad requires it)
+  if (allClips().length){ const ctx = audioCtx(); if (ctx && ctx.state !== 'running') ctx.resume().then(() => scrubAudio(playhead)).catch(() => {}); }
+  setPlayheadFromX(e.clientX); scrubAudio(playhead);
+});
+ruler.addEventListener('pointermove', e => { if (scrub === e.pointerId){ setPlayheadFromX(e.clientX); scrubAudio(playhead); } });
 ruler.addEventListener('pointerup', e => { if (scrub === e.pointerId) scrub = null; });
 ruler.addEventListener('pointercancel', () => { scrub = null; });
 

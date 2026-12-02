@@ -110,6 +110,13 @@ async def main():
         await page.set_input_files('#fileAudio', str(tmp / 'a.wav'))
         await page.wait_for_function('allClips().length === 1 && [...assets.values()].every(a => a.buf)')
         check('audio imported', await ev('allClips()[0].c.length') == 36)
+        # scrubbing: dragging on the ruler plays a short slice where the playhead is
+        await ev('scrubF = -1; playhead = allClips()[0].c.start + 3; placePlayhead()')
+        rb = await page.locator('#ruler').bounding_box(); px = await ev('fx(playhead) - tlScroll.scrollLeft')
+        await page.mouse.move(rb['x'] + px, rb['y'] + 8); await page.mouse.down(); await page.mouse.move(rb['x'] + px + 10, rb['y'] + 8)
+        check('scrub plays a slice', await ev('scrubSrc.length') == 1, str(await ev('[scrubSrc.length, actx && actx.state, playhead]')))
+        await page.mouse.up()
+        check('no scrub outside clips', await ev('(() => { scrubAudio(allClips()[0].c.start + 500); return scrubSrc.length; })()') == 0)
         # recording: record → re-record → listen → save (placed at the playhead as sound0001)
         await ev('playhead = 48; placePlayhead()')
         await page.click('#pAudio'); check('audio bar opens', await ev("!$('#audioBar').hidden && $('#aSave').disabled"))
