@@ -3034,8 +3034,8 @@ function renderPdfCover(L, list, from, dpi){
   const cx = L.wmm / 2, tw = Math.min(150, L.wmm - 2 * M - 20), tx = cx - tw / 2;
   c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
   c.font = `700 9px ${UIF}`; c.fillText(baseName(), cx, M + 48, L.wmm - 2 * M - 10);
-  c.font = `500 3.2px ${UIF}`; c.fillStyle = soft; c.fillText(`総尺 ${fmtSK(totalFrames())}(${fmtTC(totalFrames())})· 全${project.cuts.length}カット · 1920×1080 · 24fps`, cx, M + 58);
-  const rh = 8, nW = 30, dW = 34, nameW = tw - nW - dW, y0 = M + 70;
+  c.font = `500 3.2px ${UIF}`; c.fillStyle = soft; c.fillText(`総尺 ${fmtSecK(totalFrames())}(${fmtTC(totalFrames())})· 全${project.cuts.length}カット · 1920×1080 · 24fps`, cx, M + 58);
+  const rh = 8, nW = 30, dW = 42, nameW = tw - nW - dW, y0 = M + 70;
   const rows = list.slice(from, from + coverRows(L)), lastSheet = from + rows.length >= list.length;
   let y = y0;
   c.fillStyle = '#eef1f4'; c.fillRect(tx, y, tw, rh);
@@ -3047,7 +3047,7 @@ function renderPdfCover(L, list, from, dpi){
   rows.forEach((s, i) => {
     c.fillStyle = ink; c.textAlign = 'left'; c.fillText(sceneLabel(s, from + i), tx + 3, y + rh / 2, nameW - 6);
     c.textAlign = 'right'; c.fillText(`${s.cuts}`, tx + nameW + nW - 3, y + rh / 2);
-    c.font = `600 3.8px ${MONOF}`; c.fillText(fmtSK(s.frames), tx + tw - 3, y + rh / 2); c.font = `500 3.8px ${UIF}`;
+    c.fillText(fmtSecK(s.frames), tx + tw - 3, y + rh / 2);
     c.strokeStyle = '#c3cad1'; c.lineWidth = .15; c.beginPath(); c.moveTo(tx, y + rh); c.lineTo(tx + tw, y + rh); c.stroke();
     y += rh;
   });
@@ -3055,7 +3055,7 @@ function renderPdfCover(L, list, from, dpi){
     c.strokeStyle = rule; c.lineWidth = .3; c.beginPath(); c.moveTo(tx, y); c.lineTo(tx + tw, y); c.stroke();
     c.fillStyle = ink; c.font = `700 3.8px ${UIF}`; c.textAlign = 'left'; c.fillText('合計', tx + 3, y + rh / 2);
     c.textAlign = 'right'; c.fillText(`${project.cuts.length}`, tx + nameW + nW - 3, y + rh / 2);
-    c.font = `700 3.8px ${MONOF}`; c.fillText(fmtSK(totalFrames()), tx + tw - 3, y + rh / 2);
+    c.fillText(fmtSecK(totalFrames()), tx + tw - 3, y + rh / 2);
     y += rh;
   }
   c.strokeStyle = rule; c.lineWidth = .3; c.strokeRect(tx, y0, tw, y - y0);
@@ -3095,7 +3095,7 @@ async function makePDF(layoutKey, onProgress){
   const L = LAYOUTS[layoutKey];
   if (act) cancelAct();
   const list = scenes();
-  await ensureBgAll(); await ensureFonts(allText() + baseName() + list.map((s, i) => sceneLabel(s, i)).join('') + '表紙シーン合計数');
+  await ensureBgAll(); await ensureFonts(allText() + baseName() + list.map((s, i) => sceneLabel(s, i)).join('') + '表紙シーン合計数秒');
   const sheets = pdfPages(L), pageCount = sheets.length, pages = [];
   const covers = []; for (let i = 0; i < list.length; i += coverRows(L)) covers.push(i);
   const total = covers.length + pageCount;
