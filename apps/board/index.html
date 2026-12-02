@@ -331,7 +331,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.10.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.10.2';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -1660,11 +1660,13 @@ function drawWave(cv, c, w, h){
   cv.width = Math.max(1, w); cv.height = Math.max(1, h); const g = cv.getContext('2d'); g.clearRect(0, 0, w, h);
   const a = assets.get(c.asset); if (!a || !a.peaks) return;
   g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--wave').trim() || '#2f7d52';
-  const pk = a.peaks, perSec = 100, t0 = c.offset / FPS, t1 = (c.offset + c.length) / FPS, mid = h * .58, amp = h * .4;
+  // display only: scale each sound to its own loudest peak and use a square-root curve so quiet speech is still visible
+  if (!a.pmax) a.pmax = Math.max(.01, a.peaks.reduce((m, v) => v > m ? v : m, 0));
+  const pk = a.peaks, norm = 1 / a.pmax, perSec = 100, t0 = c.offset / FPS, t1 = (c.offset + c.length) / FPS, mid = h * .58, amp = h * .4;
   for (let x = 0; x < w; x++){
     const i0 = Math.floor((t0 + (t1 - t0) * x / w) * perSec), i1 = Math.max(i0 + 1, Math.floor((t0 + (t1 - t0) * (x + 1) / w) * perSec));
     let m = 0; for (let i = i0; i < i1 && i < pk.length; i++) if (pk[i] > m) m = pk[i];
-    const y = Math.max(.5, m * amp); g.fillRect(x, mid - y, 1, y * 2);
+    const y = Math.max(.5, Math.sqrt(Math.min(1, m * norm)) * amp); g.fillRect(x, mid - y, 1, y * 2);
   }
 }
 function computePeaks(buf){
