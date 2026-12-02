@@ -354,7 +354,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.12.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.12.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -2329,7 +2329,8 @@ tlInner.addEventListener('pointerdown', e => {
 }, true);
 tlInner.addEventListener('pointermove', e => { if (tlScrub === e.pointerId){ e.stopPropagation(); setPlayheadFromX(e.clientX); } }, true);
 for (const t of ['pointerup', 'pointercancel']) tlInner.addEventListener(t, e => { if (tlScrub === e.pointerId){ e.stopPropagation(); tlScrub = null; } }, true);
-$('#tSafe').onchange = e => { $('#safe').hidden = !e.target.checked; };
+// #safe is an <svg>: it has no .hidden property, so toggle the attribute (the [hidden] rule hides it)
+$('#tSafe').onchange = e => { $('#safe').toggleAttribute('hidden', !e.target.checked); };
 $('#tOut').checked = showOut;
 $('#tOut').onchange = e => {
   showOut = e.target.checked; try { localStorage.setItem('konte.outside', showOut ? '1' : '0'); } catch {}

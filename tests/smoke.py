@@ -108,7 +108,10 @@ async def main():
         await page.keyboard.press('b')
         # --- editor (0.12.0) ---
         # 3分割線 and the fixed cut tag with the scene name
-        check('thirds lines', await ev("!!document.querySelector('#scr svg.thirds') && !$('#safe').hidden"))
+        vis = "getComputedStyle($('#safe')).display !== 'none'"
+        check('thirds lines', await ev("!!document.querySelector('#scr svg.thirds')") and await ev(vis))
+        await page.click('#tSafe'); off = await ev(vis); await page.click('#tSafe')
+        check('thirds lines toggle off and on', not off and await ev(vis))
         await ev("selectPanel(project.cuts[0].panels[0].id, true)")
         check('cut tag shows the scene', await ev("$('#tagScene').textContent") == 'アバン' and (await ev("$('#tagCut').textContent")).startswith('1-1'))
         # playback centres the screen and hides the tag; stopping restores the view
