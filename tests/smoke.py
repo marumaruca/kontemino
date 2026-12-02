@@ -6,7 +6,7 @@
 Loads the sample project, draws, edits panels, adds audio, exports PDF/MP4/zip and reopens the zip.
 Exits non-zero on failure. Checks the MP4 with ffprobe when it is installed.
 """
-import asyncio, math, os, shutil, struct, subprocess, sys, tempfile, wave
+import asyncio, json, math, os, shutil, struct, subprocess, sys, tempfile, wave
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -263,10 +263,37 @@ async def main():
                 click = 'dialog .btn.primary'
             async with page.expect_download(timeout=300000) as dl: await page.click(click)
             d = await dl.value; await d.save_as(tmp / name); return tmp / name
-        pdf = await download('#bPdf', 'out.pdf')
+        await page.click('#bPdf'); await page.wait_for_selector('dialog[open] .pdf-menu')
+        pdf = await download('dialog [data-a="none"]', 'out.pdf')
         check('pdf export', pdf.read_bytes()[:5] == b'%PDF-')
+        # templates: make one in the editor (drag a column border, move the page number), save it, export with it
+        await page.click('#bPdf'); await page.click('dialog [data-a="new"]'); await page.wait_for_selector('#tplEd:not([hidden])')
+        await page.wait_for_timeout(300)
+        box = await page.locator('#tplOv').bounding_box(); s = await ev('TE.s'); x2 = await ev('TE.T.xs[2]'); y0 = await ev('TE.T.ys[0]')
+        await page.mouse.move(box['x'] + x2 * s, box['y'] + (y0 + 60) * s); await page.mouse.down()
+        await page.mouse.move(box['x'] + (x2 + 6) * s, box['y'] + (y0 + 60) * s, steps=4); await page.mouse.up()
+        check('template drag column border', abs(await ev('TE.T.xs[2]') - (x2 + 6)) < .6, str(await ev('TE.T.xs')))
+        await page.fill('#tplName', 'テスト社'); await page.select_option('[data-k="pageNo.fmt"]', 'n')
+        await page.fill('[data-k="pageNo.y"]', '288'); await page.dispatch_event('[data-k="pageNo.y"]', 'input')
+        async with page.expect_download() as dl: await page.click('#tplSave')
+        tf = tmp / 'tpl.json'; await (await dl.value).save_as(tf)
+        tj = json.loads(tf.read_text())
+        check('template file', tj['kind'] == 'kontemino-template' and tj['name'] == 'テスト社' and tj['pageNo']['y'] == 288 and tj['pageNo']['fmt'] == 'n', str(tj)[:200])
+        await page.click('#tplCancel')
+        check('template kept in browser', await ev("tplList().some(t => t.name === 'テスト社')"))
+        geo = await ev("(() => { const T = tplList()[0], G = pdfGeom(T); return [G.colX[2], G.colW[1], pdfPages(T).length, pdfPages(TPL0).length]; })()")
+        check('template geometry', abs(geo[0] - (x2 + 6)) < .6 and geo[2] == geo[3], str(geo))
+        await page.click('#bPdf')
+        tpdf = await download('dialog [data-a="use"]', 'tpl.pdf')
+        check('pdf export with template', tpdf.read_bytes()[:5] == b'%PDF-')
+        async with page.expect_download(timeout=300000) as dl: await page.set_input_files('#fileTpl', str(tf))
+        check('pdf export from template file', (await dl.value).suggested_filename.endswith('.pdf'))
+        bad = await ev("(() => { try { normTpl({ kind: 'x' }); return false; } catch { return true; } })()")
+        odd = await ev("normTpl({ kind: 'kontemino-template', xs: [1, 2], ys: [50, 40, 10], pad: 99, bg: 'javascript:1' })")
+        check('template validation', bad and odd['xs'] == (await ev('TPL0.xs')) and odd['pad'] == 10 and odd['bg'] is None, str(odd)[:200])
+        if await ev("$('#dlg').open"): await page.keyboard.press('Escape')
         # scenes: every scene after the first starts a page with its name in the first row; a cover sheet comes first
-        lay = await ev("(() => { const P = pdfPages(LAYOUTS.portrait); return { pages: P.length, heads: P.flatMap((pg, i) => pg.filter(it => it.scene).map(it => [i, it.r0, pg.indexOf(it)])), firsts: P.map(pg => pg.find(it => !it.scene)).map(it => it && it.e.pi === 0 && (it.e.ci === 0 || !!it.e.c.scene)), nsc: scenes().length }; })()")
+        lay = await ev("(() => { const P = pdfPages(TPL0); return { pages: P.length, heads: P.flatMap((pg, i) => pg.filter(it => it.scene).map(it => [i, it.r0, pg.indexOf(it)])), firsts: P.map(pg => pg.find(it => !it.scene)).map(it => it && it.e.pi === 0 && (it.e.ci === 0 || !!it.e.c.scene)), nsc: scenes().length }; })()")
         check('pdf scene page breaks', len(lay['heads']) == lay['nsc'] - 1 and all(h[1] == 0 and h[2] == 0 for h in lay['heads']), str(lay))
         raw = pdf.read_bytes()
         check('pdf cover + page labels', f"/Count {lay['pages'] + 1} ".encode() in raw and b'/PageLabels' in raw)
