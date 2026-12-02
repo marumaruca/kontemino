@@ -205,6 +205,38 @@ textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .playhead{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--red);pointer-events:none;z-index:6}
 .playhead::before{content:"";position:absolute;left:-7px;top:0;border:6px solid transparent;border-top:8px solid var(--red)}
 
+/* PDF template editor (full screen) */
+.tpl-ed{position:fixed;inset:0;z-index:50;background:var(--desk);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.tpl-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px var(--gut-r) 8px var(--gut-l);background:var(--panel);border-bottom:1px solid var(--line)}
+.tpl-h{white-space:nowrap}
+.tpl-main{flex:1;min-height:0;display:flex}
+.tpl-view{flex:1;min-width:0;overflow:auto;padding:12px;display:flex}
+.tpl-stage{position:relative;margin:auto;box-shadow:0 2px 12px rgba(0,0,0,.18);flex:none}
+.tpl-stage canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+#tplOv{touch-action:none;cursor:default}
+.tpl-side{width:320px;flex:none;overflow:auto;background:var(--panel);border-left:1px solid var(--line);padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:12px;font-size:13px}
+.tpl-side fieldset{border:1px solid var(--line);border-radius:8px;margin:0;padding:8px 10px 10px;display:flex;flex-direction:column;gap:8px}
+.tpl-side legend{font-weight:700;padding:0 4px}
+.tpl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px 8px}
+.tpl-grid label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mute);min-width:0}
+.tpl-grid label.w2{grid-column:span 2}.tpl-grid label.w3{grid-column:span 3}
+.tpl-grid input,.tpl-grid select,.tpl-pager select{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;background:var(--raise);padding:4px 6px;font:500 13px var(--f-num);color:var(--ink)}
+.tpl-grid select{font-family:var(--f-ui)}
+.tpl-pager{display:flex;align-items:center;gap:8px}
+.tpl-pager select{width:auto;font-family:var(--f-ui)}
+.tpl-tip{margin:0;color:var(--mute);font-size:12px;line-height:1.6}
+.tpl-chk{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.tpl-chk small{color:var(--mute)}
+@media (max-width:900px){ .tpl-main{flex-direction:column} .tpl-side{width:auto;max-height:42vh;border-left:0;border-top:1px solid var(--line)} }
+.pdf-menu{display:grid;gap:8px}
+.pdf-menu .opt{width:100%;box-sizing:border-box;text-align:left;background:var(--raise)}
+.pdf-menu .opt:hover{border-color:var(--blue)}
+.tpl-list{display:flex;flex-direction:column;gap:6px}
+.tpl-row{display:flex;align-items:center;gap:6px}
+.tpl-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.tpl-row .btn{padding:4px 9px}
+.tpl-empty{color:var(--mute);font-size:12px}
+
 /* dialog + toast */
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--raise);color:var(--ink);padding:0;max-width:min(440px,calc(100vw - 32px));width:100%}
 dialog::backdrop{background:rgba(10,14,18,.45)}
@@ -224,7 +256,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 .paper-f select{border:1px solid var(--line);border-radius:6px;background:var(--raise);padding:4px 6px}
 .prog{height:8px;background:var(--track);border-radius:99px;overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:var(--blue);transition:width .15s}
-.toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom, 0px));display:flex;flex-direction:column;gap:8px;z-index:50;width:max-content;max-width:calc(100vw - 32px)}
+.toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom, 0px));display:flex;flex-direction:column;gap:8px;z-index:60;width:max-content;max-width:calc(100vw - 32px)}
 .toast{background:var(--ink);color:var(--desk);border-radius:9px;padding:9px 14px;font-size:13px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .toast button{border:0;background:transparent;color:var(--blue-soft);font-weight:700;cursor:pointer}
 
@@ -349,12 +381,58 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 <input type="file" id="fileOpen" accept=".zip,application/zip" hidden>
 <input type="file" id="fileImg" accept="image/*" hidden>
 <input type="file" id="fileAudio" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.oga,.flac,.opus" multiple hidden>
+<div class="tpl-ed" id="tplEd" hidden>
+  <div class="tpl-bar">
+    <b class="tpl-h">PDFテンプレート</b>
+    <input id="tplName" class="title-in" maxlength="40" placeholder="テンプレート名(会社名など)" aria-label="テンプレート名">
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="tplCancel">やめる</button>
+    <button type="button" class="btn" id="tplSave">保存</button>
+    <button type="button" class="btn primary" id="tplSavePdf">保存してPDF出力</button>
+  </div>
+  <div class="tpl-main">
+    <div class="tpl-view" id="tplView"><div class="tpl-stage" id="tplStage"><canvas id="tplCv"></canvas><canvas id="tplOv"></canvas></div></div>
+    <div class="tpl-side" id="tplSide">
+      <div class="tpl-pager"><button type="button" class="btn icon" id="tplPrev" aria-label="前のページ">‹</button><span id="tplPg"></span><button type="button" class="btn icon" id="tplNext" aria-label="次のページ">›</button>
+        <span class="spacer"></span><select id="tplZoom" aria-label="表示の大きさ"><option value="1">全体</option><option value="2">2倍</option><option value="4">4倍</option></select></div>
+      <p class="tpl-tip">青い線と印をドラッグして、用紙に合わせます。数値(mm、用紙の左上から)でも指定できます。</p>
+      <fieldset><legend>用紙の画像</legend>
+        <div class="grp"><button type="button" class="btn" id="tplBgLoad">画像を読み込む</button><button type="button" class="btn danger" id="tplBgDel">削除</button></div>
+        <label class="tpl-chk"><input type="checkbox" id="tplBgPrint"> 画像をPDFに印刷する <small>(罫線・項目名・ロゴは画像のものを使う)</small></label>
+      </fieldset>
+      <fieldset><legend>表の位置</legend>
+        <div class="tpl-grid">
+          <label>上端<input type="number" step="0.1" data-k="ys.0"></label><label>項目欄の下<input type="number" step="0.1" data-k="ys.1"></label><label>下端<input type="number" step="0.1" data-k="ys.2"></label>
+          <label>左端<input type="number" step="0.1" data-k="xs.0"></label><label>カット|画面<input type="number" step="0.1" data-k="xs.1"></label><label>画面|内容<input type="number" step="0.1" data-k="xs.2"></label>
+          <label>内容|セリフ<input type="number" step="0.1" data-k="xs.3"></label><label>セリフ|秒<input type="number" step="0.1" data-k="xs.4"></label><label>右端<input type="number" step="0.1" data-k="xs.5"></label>
+          <label>画面の枠の余白<input type="number" step="0.1" min="0" data-k="pad"></label>
+        </div>
+      </fieldset>
+      <fieldset><legend>ページ番号</legend>
+        <div class="tpl-grid">
+          <label>横<input type="number" step="0.1" data-k="pageNo.x"></label><label>縦<input type="number" step="0.1" data-k="pageNo.y"></label><label>文字の大きさ<input type="number" step="0.1" min="2" data-k="pageNo.size"></label>
+          <label>揃え<select data-k="pageNo.align"><option value="left">左</option><option value="center">中央</option><option value="right">右</option></select></label>
+          <label class="w2">書き方<select data-k="pageNo.fmt"><option value="no-of">No. 2 / 5</option><option value="of">2 / 5</option><option value="n">2</option></select></label>
+        </div>
+      </fieldset>
+      <fieldset><legend>ページ計(秒)</legend>
+        <div class="tpl-grid">
+          <label>横<input type="number" step="0.1" data-k="total.x"></label><label>縦<input type="number" step="0.1" data-k="total.y"></label><label>文字の大きさ<input type="number" step="0.1" min="2" data-k="total.size"></label>
+          <label class="w3">書き方<select data-k="total.split"><option value="0">1+12(印の位置で右揃え)</option><option value="1">印刷された「＋」の左右に秒とコマ(印は「＋」の位置)</option></select></label>
+        </div>
+      </fieldset>
+      <button type="button" class="btn" id="tplReset">位置を初期値に戻す</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="fileTpl" accept=".json,application/json" hidden>
+<input type="file" id="fileTplBg" accept="image/*" hidden>
 <dialog id="dlg"></dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.13.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.14.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -2411,7 +2489,7 @@ document.addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 's'){ e.preventDefault(); saveProject(); return; }
   if (e.key === 'Alt') altDown = true;
-  if (typing || $('#dlg').open) return;
+  if (typing || $('#dlg').open || !$('#tplEd').hidden) return;
   if (mod && e.key.toLowerCase() === 'z'){ e.preventDefault(); undoAny(e.shiftKey); return; }
   if (mod && e.key.toLowerCase() === 'y'){ e.preventDefault(); undoAny(true); return; }
   if (mod && e.key.toLowerCase() === 'c' && Ed.sel){ e.preventDefault(); copySel(); return; }
@@ -2832,27 +2910,32 @@ async function encodeMP4(ov, onProgress, isCancelled, withAudio){
 }
 
 /* ---------- PDF (storyboard sheets) ---------- */
-// Japanese storyboard sheet: A4 portrait, 5 rows per page.
-// Everything a company template may later change lives here: column labels and widths, where the page number goes,
-// and the size of the scene-name row's text. The drawing code reads only these values.
-const LAYOUTS = {
-  portrait: { label: 'A4縦 · 1ページ5段', wmm: 210, hmm: 297, rows: 5, cutW: 12, secW: 15, font: 3.2,
-    cols: ['CUT', '画面', 'アクションメモ', '台詞', '秒'], pageNo: 'top', sceneFont: 5.6 }
-};
+// Japanese storyboard sheet: A4 portrait, 5 rows, columns CUT / 画面 / アクションメモ / 台詞 / 秒 (always in this order).
+// A template (company sheet) moves only positions: the column borders, the table's top / header / bottom lines,
+// the picture frame's margin inside the 画面 column, and where the page number and the page total go.
+// Measurements are millimetres from the sheet's top-left corner. TPL0 is the built-in sheet (テンプレートなし).
+const A4W = 210, A4H = 297, PDF_ROWS = 5, PDF_COLS = ['CUT', '画面', 'アクションメモ', '台詞', '秒'];
+const PDF_FONT = 3.2, PDF_SCENE_FONT = 5.6;
+const TPL0 = (() => {
+  const M = 8, top = M + 12, head = top + 7, bottom = A4H - M - 7, rowH = (bottom - head) / PDF_ROWS;
+  const pic = Math.min((rowH - 4) * 16 / 9, (A4W - 2 * M) * .5) + 4, text = (A4W - 2 * M - 12 - pic - 15) / 2;
+  const xs = [M, M + 12]; xs.push(xs[1] + pic, xs[1] + pic + text, xs[1] + pic + 2 * text, A4W - M);
+  return Object.freeze({ kind: 'kontemino-template', v: 1, name: '', xs, ys: [top, head, bottom], pad: 2,
+    pageNo: { x: A4W - M, y: M + 6.5, size: 4, align: 'right', fmt: 'no-of' },
+    total: { x: A4W - M, y: bottom + 5, size: 3.2, split: false }, bg: null, bgPrint: false });
+})();
 // Page geometry shared by the layout pass and the drawing pass (mm).
-function pdfGeom(L){
-  const M = 8, headH = 12, thH = 7, footH = 7;
-  const availW = L.wmm - 2 * M, availH = L.hmm - 2 * M - headH - thH - footH;
-  const rowH = availH / L.rows; const picW = Math.min((rowH - 4) * 16 / 9, availW * .5); const picCol = picW + 4;
-  const textW = (availW - L.cutW - picCol - L.secW) / 2;
-  const colW = [L.cutW, picCol, textW, textW, L.secW]; const colX = [M]; for (let i = 1; i < 5; i++) colX[i] = colX[i - 1] + colW[i - 1];
-  return { M, headH, thH, footH, availW, availH, rowH, picW, colW, colX, y0: M + headH };
+function pdfGeom(T){
+  const xs = T.xs, [top, head, bottom] = T.ys, rowH = (bottom - head) / PDF_ROWS, pad = T.pad;
+  const colX = xs.slice(0, 5), colW = colX.map((x, i) => xs[i + 1] - x);
+  const picW = Math.min((rowH - 2 * pad) * 16 / 9, colW[1] - 2 * pad);
+  return { x0: xs[0], x1: xs[5], tw: xs[5] - xs[0], y0: top, thH: head - top, yEnd: bottom, rowH, pad, picW, colW, colX };
 }
 /* Normally one row per panel. The picture shows the panel's paper, grown to take in the camera frames drawn on it
    (all keys on the cut's first panel, the last key on its other panels), at the screen's scale on the sheet:
    a tall picture runs down over several rows; a wide one extends over the note columns (up to 秒) and its notes
    go in an extra row below. Rows of one panel never split across pages. */
-function pdfItem(e, L, G, maxRows = L.rows){
+function pdfItem(e, G, maxRows = PDF_ROWS){
   const pg = paperOf(e.p), hasText = !!(e.p.action.trim() || e.p.dialogue.trim());
   const K = camKeys(e.c), keys = K.length ? K : [{ f: 0, ...CAM0 }];
   const shown = !(K.length || e.c.panels.some(isBigPaper)) ? [] : e.pi === 0 ? keys : [keys[keys.length - 1]];
@@ -2860,32 +2943,32 @@ function pdfItem(e, L, G, maxRows = L.rows){
   for (const k of shown) for (const [x, y] of camCorners(k)){ x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   const pad = shown.length && (x0 < pg.x || y0 < pg.y || x1 > pg.x + pg.w || y1 > pg.y + pg.h) ? 12 : 0;
   const vr = { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
-  const maxW = G.colX[4] - G.colX[1] - 4;
+  const maxW = G.colX[4] - G.colX[1] - 2 * G.pad;
   // rows the picture needs at the screen's scale; a wide picture shrinks to fit the width but never grows taller
   const need = Math.max(1, Math.ceil(vr.h / H - .15));
-  const fit = rows => Math.min(G.picW / W, maxW / vr.w, (G.rowH * Math.min(rows, need) - 4) / vr.h);
+  const fit = rows => Math.min(G.picW / W, maxW / vr.w, (G.rowH * Math.min(rows, need) - 2 * G.pad) / vr.h);
   let k = fit(maxRows), wide = vr.w * k > G.picW + .01;
   if (wide && hasText){ k = fit(maxRows - 1); wide = vr.w * k > G.picW + .01; }
   const pw = vr.w * k, ph = vr.h * k;
-  const picRows = clamp(Math.ceil((ph + 4) / G.rowH - 1e-6), 1, maxRows);
+  const picRows = clamp(Math.ceil((ph + 2 * G.pad) / G.rowH - 1e-6), 1, maxRows);
   const noteRow = wide && hasText ? picRows : 0;
   return { e, pg, vr, shown, k, pw, ph, wide, picRows, noteRow, n: Math.max(picRows, noteRow + (noteRow ? 1 : 0)) };
 }
 /* A new scene (not the first) starts on a new page, leaving the rest of the previous page blank, and its name takes
    the first row. The cut after it then has one row fewer, so it never gets pushed off the scene's first page. */
-function pdfPages(L){
-  const G = pdfGeom(L), pages = []; let cur = [], used = 0, scIdx = 0;
+function pdfPages(T){
+  const G = pdfGeom(T), pages = []; let cur = [], used = 0, scIdx = 0;
   for (const e of flat()){
-    let max = L.rows;
+    let max = PDF_ROWS;
     if (e.pi === 0 && (e.ci === 0 || e.c.scene)){
       const name = sceneLabel(e.c.scene || { name: '' }, scIdx++);
       if (e.ci > 0){
         if (cur.length){ pages.push(cur); cur = []; used = 0; }
-        cur.push({ scene: name, r0: 0, n: 1 }); used = 1; max = L.rows - 1;
+        cur.push({ scene: name, r0: 0, n: 1 }); used = 1; max = PDF_ROWS - 1;
       }
     }
-    const it = pdfItem(e, L, G, max);
-    if (used + it.n > L.rows && cur.length){ pages.push(cur); cur = []; used = 0; }
+    const it = pdfItem(e, G, max);
+    if (used + it.n > PDF_ROWS && cur.length){ pages.push(cur); cur = []; used = 0; }
     it.r0 = used; used += it.n; cur.push(it);
   }
   if (cur.length) pages.push(cur);
@@ -2951,53 +3034,63 @@ function drawPdfCamera(c, items){
   }
 }
 // The cut number is written on its first panel and the cut's length (秒) on its last panel.
-function renderPdfPage(L, items, pageNo, pageCount, dpi){
-  const G = pdfGeom(L), { M, thH, availW, rowH, colW, colX, y0 } = G, k = dpi / 25.4;
-  const cv = Object.assign(document.createElement('canvas'), { width: Math.round(L.wmm * k), height: Math.round(L.hmm * k) });
-  const c = cv.getContext('2d'); c.scale(k, k);
-  c.fillStyle = '#fff'; c.fillRect(0, 0, L.wmm, L.hmm);
-  const ink = '#18212a', soft = '#5a6876', rule = '#3a434c';
-  c.fillStyle = ink; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
-  const yEnd = y0 + thH + rowH * L.rows;
-  c.textAlign = 'right'; c.fillStyle = ink; c.font = `600 4px ${MONOF}`; c.fillText(`No. ${pageNo} / ${pageCount}`, M + availW, L.pageNo === 'bottom' ? yEnd + 5 : M + 6.5);
-  c.fillStyle = '#eef1f4'; c.fillRect(M, y0, availW, thH);
-  c.fillStyle = ink; c.font = `700 2.9px ${UIF}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  L.cols.forEach((t, i) => c.fillText(t, colX[i] + colW[i] / 2, y0 + thH / 2 + .2));
+// With a template whose sheet image is printed (bgPrint), the image is the page: its rules and headings replace ours,
+// and only the contents (pictures, notes, numbers, the X in empty rows, scene names) are drawn over it.
+// opt.guide (template editor preview): the sheet image is laid over the page, darkening only, to line things up.
+function pdfPageNo(T, n, N){ return T.pageNo.fmt === 'n' ? `${n}` : T.pageNo.fmt === 'of' ? `${n} / ${N}` : `No. ${n} / ${N}`; }
+function renderPdfPage(T, items, pageNo, pageCount, dpi, opt = {}){
+  const G = pdfGeom(T), { x0, x1, tw, y0, thH, yEnd, rowH, colW, colX } = G, k = dpi / 25.4;
+  const cv = opt.canvas || document.createElement('canvas'); cv.width = Math.round(A4W * k); cv.height = Math.round(A4H * k);
+  const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, 0, 0);
+  const sheet = T.bgPrint && tplImg(T);
+  c.fillStyle = '#fff'; c.fillRect(0, 0, A4W, A4H);
+  if (sheet) c.drawImage(sheet, 0, 0, A4W, A4H);
+  const ink = '#18212a', rule = '#3a434c', yr = r => y0 + thH + rowH * r;
+  const pn = T.pageNo; c.textAlign = pn.align; c.textBaseline = 'alphabetic'; c.fillStyle = ink; c.font = `600 ${pn.size}px ${MONOF}`;
+  c.fillText(pdfPageNo(T, pageNo, pageCount), pn.x, pn.y);
   c.strokeStyle = rule; c.lineWidth = .3;
-  c.strokeRect(M, y0, availW, yEnd - y0);
-  for (let i = 1; i < 5; i++){ c.beginPath(); c.moveTo(colX[i], y0); c.lineTo(colX[i], yEnd); c.stroke(); }
-  c.beginPath(); c.moveTo(M, y0 + thH); c.lineTo(M + availW, y0 + thH); c.stroke();
+  if (!sheet){
+    c.fillStyle = '#eef1f4'; c.fillRect(x0, y0, tw, thH);
+    c.fillStyle = ink; c.font = `700 2.9px ${UIF}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    PDF_COLS.forEach((t, i) => c.fillText(t, colX[i] + colW[i] / 2, y0 + thH / 2 + .2, colW[i] - 1));
+    c.strokeRect(x0, y0, tw, yEnd - y0);
+    for (let i = 1; i < 5; i++){ c.beginPath(); c.moveTo(colX[i], y0); c.lineTo(colX[i], yEnd); c.stroke(); }
+    c.beginPath(); c.moveTo(x0, y0 + thH); c.lineTo(x1, y0 + thH); c.stroke();
+  }
   // separators between panels: full and firm between cuts, light (and not through the CUT / 秒 columns) within a cut
   const used = items.length ? items[items.length - 1].r0 + items[items.length - 1].n : 0;
-  items.forEach((it, i) => {
-    const y = y0 + thH + rowH * (it.r0 + it.n), nx = items[i + 1];
-    if (it.r0 + it.n >= L.rows) return;
-    if (nx && !it.scene && !nx.scene && nx.e.c === it.e.c){ c.save(); c.lineWidth = .15; c.setLineDash([1, .8]); c.beginPath(); c.moveTo(colX[1], y); c.lineTo(colX[4], y); c.stroke(); c.restore(); }
-    else { c.lineWidth = .3; c.beginPath(); c.moveTo(M, y); c.lineTo(M + availW, y); c.stroke(); }
-  });
-  for (let r = used + 1; r < L.rows; r++){ const y = y0 + thH + rowH * r; c.lineWidth = .3; c.beginPath(); c.moveTo(M, y); c.lineTo(M + availW, y); c.stroke(); }
+  if (!sheet){
+    items.forEach((it, i) => {
+      const y = yr(it.r0 + it.n), nx = items[i + 1];
+      if (it.r0 + it.n >= PDF_ROWS) return;
+      if (nx && !it.scene && !nx.scene && nx.e.c === it.e.c){ c.save(); c.lineWidth = .15; c.setLineDash([1, .8]); c.beginPath(); c.moveTo(colX[1], y); c.lineTo(colX[4], y); c.stroke(); c.restore(); }
+      else { c.lineWidth = .3; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); }
+    });
+    for (let r = used + 1; r < PDF_ROWS; r++){ const y = yr(r); c.lineWidth = .3; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); }
+  }
   // empty rows: a large X across the 画面 cell
-  for (let r = used; r < L.rows; r++){
-    const y = y0 + thH + rowH * r, xa = colX[1], xb = colX[1] + colW[1];
-    c.lineWidth = .3; c.beginPath(); c.moveTo(xa, y); c.lineTo(xb, y + rowH); c.moveTo(xb, y); c.lineTo(xa, y + rowH); c.stroke();
+  for (let r = used; r < PDF_ROWS; r++){
+    const y = yr(r), xa = colX[1], xb = colX[1] + colW[1];
+    c.strokeStyle = rule; c.lineWidth = .3; c.beginPath(); c.moveTo(xa, y); c.lineTo(xb, y + rowH); c.moveTo(xb, y); c.lineTo(xa, y + rowH); c.stroke();
   }
   let pageSum = 0;
   for (const it of items){
     if (it.scene){
       // the scene's name across the whole row (no column rules), larger than the notes
-      const y = y0 + thH + rowH * it.r0;
-      c.fillStyle = '#fff'; c.fillRect(M + .2, y + .2, availW - .4, rowH - .4);
-      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${L.sceneFont}px ${UIF}`;
+      const y = yr(it.r0);
+      c.fillStyle = '#fff'; c.fillRect(x0 + .2, y + .2, tw - .4, rowH - .4);
+      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${PDF_SCENE_FONT}px ${UIF}`;
       c.fillText(it.scene, colX[1] + colW[1] / 2, y + rowH / 2, colW[1] + 2 * colW[0] - 4);   // centred on the 画面 column
       continue;
     }
-    const e = it.e, y = y0 + thH + rowH * it.r0, spanH = rowH * it.n, last = e.pi === e.c.panels.length - 1;
+    const e = it.e, y = yr(it.r0), spanH = rowH * it.n, last = e.pi === e.c.panels.length - 1;
     if (e.pi === 0){
-      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = `600 4.6px ${MONOF}`;
+      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = `600 ${Math.min(4.6, colW[0] * .42)}px ${MONOF}`;
       c.fillText(String(e.ci + 1), colX[0] + colW[0] / 2, y + 7);
     }
-    // picture: the panel's whole paper at the sheet's scale (white covers the column rules under a wide paper)
-    const px = colX[1] + 2, py = y + (rowH * it.picRows - it.ph) / 2;
+    // picture: the panel's whole paper at the sheet's scale, centred in the 画面 column (a wide paper starts at the
+    // column's left margin and runs over the note columns; white covers the rules under it)
+    const px = it.wide ? colX[1] + G.pad : colX[1] + (colW[1] - G.picW) / 2, py = y + (rowH * it.picRows - it.ph) / 2;
     it.px = px; it.py = py;
     c.fillStyle = '#fff'; c.fillRect(px, py, it.pw, it.ph);
     c.save(); c.beginPath(); c.rect(px, py, it.pw, it.ph); c.clip(); c.translate(px - it.vr.x * it.k, py - it.vr.y * it.k); renderArtTo(c, artOf(e.p.id), it.k); c.restore();
@@ -3007,37 +3100,45 @@ function renderPdfPage(L, items, pageNo, pageCount, dpi){
     const ty = y + rowH * it.noteRow, th = spanH - rowH * it.noteRow;
     for (const [col, text] of [[2, e.p.action], [3, e.p.dialogue]]){
       if (!text.trim()) continue;
-      c.font = `400 ${L.font}px ${UIF}`; c.fillStyle = ink; c.textAlign = 'left'; c.textBaseline = 'top';
-      const lh = L.font * 1.5, maxW = colW[col] - 4, maxLines = Math.max(1, Math.floor((th - 4) / lh));
+      c.font = `400 ${PDF_FONT}px ${UIF}`; c.fillStyle = ink; c.textAlign = 'left'; c.textBaseline = 'top';
+      const lh = PDF_FONT * 1.5, maxW = colW[col] - 4, maxLines = Math.max(1, Math.floor((th - 4) / lh));
       clipLines(c, wrapText(c, text.trim(), maxW), maxLines, maxW).forEach((l, i) => c.fillText(l, colX[col] + 2, ty + 2.4 + i * lh));
     }
     // 秒 is written once per cut, on its last panel; the page total adds up only what is written on this page
     const sx = colX[4] + colW[4] / 2; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     if (last){
       const sy = e.c.panels.length > 1 || it.n > 1 ? y + spanH - 4 : y + 7.5;
-      c.fillStyle = ink; c.font = `600 ${L.secW > 16 ? 5 : 4.2}px ${MONOF}`; c.fillText(fmtSK(cutFrames(e.c)), sx, sy);
+      c.fillStyle = ink; c.font = `600 ${colW[4] > 16 ? 5 : Math.min(4.2, colW[4] * .3)}px ${MONOF}`; c.fillText(fmtSK(cutFrames(e.c)), sx, sy, colW[4] - 1);
       pageSum += cutFrames(e.c);
     }
   }
   drawPdfCamera(c, items);
-  const fy = yEnd + 5;
-  c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.fillStyle = ink; c.font = `700 3.2px ${UIF}`;
-  c.fillText(fmtSK(pageSum), M + availW - (L.pageNo === 'bottom' ? 30 : 0), fy);
+  // page total: the number only. split = seconds and frames on either side of the sheet's printed "+"
+  const t = T.total; c.textBaseline = 'alphabetic'; c.fillStyle = ink; c.font = `700 ${t.size}px ${UIF}`;
+  if (t.split){
+    const g = t.size * .9;
+    c.textAlign = 'right'; c.fillText(String(Math.floor(pageSum / FPS)), t.x - g, t.y);
+    c.textAlign = 'left'; c.fillText(String(pageSum % FPS), t.x + g, t.y);
+  } else { c.textAlign = 'right'; c.fillText(fmtSK(pageSum), t.x, t.y); }
+  if (opt.guide && tplImg(T) && !sheet){
+    c.save(); c.globalAlpha = .55; c.globalCompositeOperation = 'multiply'; c.drawImage(tplImg(T), 0, 0, A4W, A4H); c.restore();
+  }
   return cv;
 }
 /* Cover: a plain sheet before page 1 (not counted in the page numbers) with the file name and the scene table
-   (each scene's name, cut count and length, then the totals). A very long scene list continues on more cover sheets. */
-function coverRows(L){ return Math.floor((L.hmm - 2 * 8 - 70 - 20) / 8) - 2; }
-function renderPdfCover(L, list, from, dpi){
-  const k = dpi / 25.4, M = 8, ink = '#18212a', soft = '#5a6876', rule = '#3a434c';
-  const cv = Object.assign(document.createElement('canvas'), { width: Math.round(L.wmm * k), height: Math.round(L.hmm * k) });
+   (each scene's name, cut count and length, then the totals). A very long scene list continues on more cover sheets.
+   The cover is the same with or without a template. */
+function coverRows(){ return Math.floor((A4H - 2 * 8 - 70 - 20) / 8) - 2; }
+function renderPdfCover(list, from, dpi){
+  const k = dpi / 25.4, M = 8, ink = '#18212a', rule = '#3a434c';
+  const cv = Object.assign(document.createElement('canvas'), { width: Math.round(A4W * k), height: Math.round(A4H * k) });
   const c = cv.getContext('2d'); c.scale(k, k);
-  c.fillStyle = '#fff'; c.fillRect(0, 0, L.wmm, L.hmm);
-  const cx = L.wmm / 2, tw = Math.min(150, L.wmm - 2 * M - 20), tx = cx - tw / 2;
+  c.fillStyle = '#fff'; c.fillRect(0, 0, A4W, A4H);
+  const cx = A4W / 2, tw = Math.min(150, A4W - 2 * M - 20), tx = cx - tw / 2;
   c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-  c.font = `700 9px ${UIF}`; c.fillText(baseName(), cx, M + 48, L.wmm - 2 * M - 10);
+  c.font = `700 9px ${UIF}`; c.fillText(baseName(), cx, M + 48, A4W - 2 * M - 10);
   const rh = 8, nW = 30, dW = 42, nameW = tw - nW - dW, y0 = M + 70;
-  const rows = list.slice(from, from + coverRows(L)), lastSheet = from + rows.length >= list.length;
+  const rows = list.slice(from, from + coverRows()), lastSheet = from + rows.length >= list.length;
   let y = y0;
   c.fillStyle = '#eef1f4'; c.fillRect(tx, y, tw, rh);
   c.fillStyle = ink; c.font = `700 3.4px ${UIF}`; c.textBaseline = 'middle';
@@ -3091,23 +3192,23 @@ function buildPDF(pages, pw, ph, title, coverCount = 0){
   push(x); push(`trailer\n<< /Size ${size} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Blob(parts, { type: 'application/pdf' });
 }
-async function makePDF(layoutKey, onProgress){
-  const L = LAYOUTS[layoutKey];
+async function makePDF(T, onProgress){
   if (act) cancelAct();
   const list = scenes();
-  await ensureBgAll(); await ensureFonts(allText() + baseName() + list.map((s, i) => sceneLabel(s, i)).join('') + '表紙シーン合計数秒');
-  const sheets = pdfPages(L), pageCount = sheets.length, pages = [];
-  const covers = []; for (let i = 0; i < list.length; i += coverRows(L)) covers.push(i);
+  await ensureBgAll(); await ensureFonts(allText() + baseName() + list.map((s, i) => sceneLabel(s, i)).join('') + '表紙シーン合計数秒' + PDF_COLS.join(''));
+  await tplLoadImg(T);
+  const sheets = pdfPages(T), pageCount = sheets.length, pages = [];
+  const covers = []; for (let i = 0; i < list.length; i += coverRows()) covers.push(i);
   const total = covers.length + pageCount;
   const add = async cv => {
     const b = await canvasBlob(cv, 'image/jpeg', .9);
     pages.push({ bytes: new Uint8Array(await b.arrayBuffer()), w: cv.width, h: cv.height });
     onProgress(pages.length / total); await nextFrame();
   };
-  for (const from of covers) await add(renderPdfCover(L, list, from, 200));
-  for (let p = 0; p < pageCount; p++) await add(renderPdfPage(L, sheets[p], p + 1, pageCount, 200));
+  for (const from of covers) await add(renderPdfCover(list, from, 200));
+  for (let p = 0; p < pageCount; p++) await add(renderPdfPage(T, sheets[p], p + 1, pageCount, 200));
   const pt = mm => +(mm / 25.4 * 72).toFixed(2);
-  return buildPDF(pages, pt(L.wmm), pt(L.hmm), project.title.trim() || '絵コンテ', covers.length);
+  return buildPDF(pages, pt(A4W), pt(A4H), project.title.trim() || '絵コンテ', covers.length);
 }
 
 /* ---------- export dialogs ---------- */
@@ -3117,18 +3218,250 @@ function progressUI(d, label){
   return p => { const b = $('#pgBar'); if (b) b.style.width = Math.round(p * 100) + '%'; };
 }
 function finishDlg(){ delete dlg.dataset.busy; if (dlg.open) dlg.close(); }
-// One tap: the 5-row Japanese sheet, no options. The button shows the progress while the pages are made.
+/* ---------- PDF templates (company sheets) ---------- */
+// A template is a small JSON file (docs/template.md). Saved templates are also kept in this browser (localStorage
+// konte.templates) so they can be picked again without the file. The sheet image, if any, travels inside it as a JPEG.
+const TPL_KEY = 'konte.templates', tplImgs = new Map();
+function normTpl(o){
+  if (!o || typeof o !== 'object' || o.kind !== 'kontemino-template') throw new Error('not a template');
+  const num = (v, lo, hi, d) => Number.isFinite(+v) && v !== null && v !== '' ? clamp(+v, lo, hi) : d;
+  const seq = (a, d, lo, hi, gap) => {
+    if (!Array.isArray(a) || a.length !== d.length) return d.slice();
+    const r = a.map(v => +v); for (let i = 0; i < r.length; i++){ if (!Number.isFinite(r[i]) || r[i] < lo || r[i] > hi || (i && r[i] < r[i - 1] + gap)) return d.slice(); }
+    return r;
+  };
+  const d = TPL0, pn = o.pageNo || {}, tt = o.total || {};
+  const bg = typeof o.bg === 'string' && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(o.bg) ? o.bg : null;
+  return { kind: d.kind, v: 1, id: typeof o.id === 'string' && /^[\w-]{1,64}$/.test(o.id) ? o.id : uid(),
+    name: String(o.name || '').slice(0, 40), xs: seq(o.xs, d.xs, 0, A4W, 3), ys: seq(o.ys, d.ys, 0, A4H, 3), pad: num(o.pad, 0, 10, d.pad),
+    pageNo: { x: num(pn.x, 0, A4W, d.pageNo.x), y: num(pn.y, 0, A4H, d.pageNo.y), size: num(pn.size, 2, 12, d.pageNo.size),
+      align: ['left', 'center', 'right'].includes(pn.align) ? pn.align : d.pageNo.align, fmt: ['no-of', 'of', 'n'].includes(pn.fmt) ? pn.fmt : d.pageNo.fmt },
+    total: { x: num(tt.x, 0, A4W, d.total.x), y: num(tt.y, 0, A4H, d.total.y), size: num(tt.size, 2, 12, d.total.size), split: !!tt.split },
+    bg, bgPrint: !!(bg && o.bgPrint) };
+}
+function tplList(){ try { const a = JSON.parse(localStorage.getItem(TPL_KEY) || '[]'); return Array.isArray(a) ? a.flatMap(o => { try { return [normTpl(o)]; } catch { return []; } }) : []; } catch { return []; } }
+function tplStore(list){ try { localStorage.setItem(TPL_KEY, JSON.stringify(list)); return true; } catch { return false; } }
+function tplKeep(T){ const list = tplList().filter(t => t.id !== T.id); list.unshift(T); return tplStore(list); }
+function tplImg(T){ return T && T.bg ? tplImgs.get(T.bg) || null : null; }
+async function tplLoadImg(T){
+  if (!T || !T.bg || tplImgs.has(T.bg)) return;
+  try { tplImgs.set(T.bg, await createImageBitmap(await (await fetch(T.bg)).blob())); } catch (e) { console.error(e); }
+}
+const tplFileName = T => `${(T.name || 'テンプレート').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')}.kontemino-template.json`;
+
+// PDF出力: no template (the built-in sheet) / a saved template / a template file / make a new template
 let pdfBusy = false;
-$('#bPdf').onclick = async () => {
+async function runPdf(T){
   if (pdfBusy) return; pdfBusy = true;
   const btn = $('#bPdf'), label = btn.textContent; btn.disabled = true;
   try {
-    const blob = await makePDF('portrait', p => { btn.textContent = `PDF作成中 ${Math.round(p * 100)}%`; });
+    const blob = await makePDF(T, p => { btn.textContent = `PDF作成中 ${Math.round(p * 100)}%`; });
     btn.textContent = label; btn.disabled = false;
-    const ok = await offerFile(`${baseName()}.pdf`, blob); if (ok) toast('PDFを書き出しました');
+    const ok = await offerFile(`${baseName()}.pdf`, blob); if (ok) toast(T.name ? `「${T.name}」でPDFを書き出しました` : 'PDFを書き出しました');
   } catch (e) { toast('PDFを作成できませんでした。もう一度お試しください。'); console.error(e); }
   finally { btn.textContent = label; btn.disabled = false; pdfBusy = false; }
+}
+function pdfMenu(){
+  if (pdfBusy) return;
+  const list = tplList();
+  const rows = list.length ? list.map(t => `<div class="tpl-row"><span>${esc(t.name || '名前なし')}</span><button type="button" class="btn primary" data-a="use" data-id="${t.id}">出力</button><button type="button" class="btn" data-a="edit" data-id="${t.id}">編集</button><button type="button" class="btn danger" data-a="del" data-id="${t.id}">削除</button></div>`).join('')
+    : '<p class="tpl-empty">この端末に保存したテンプレートはまだありません。</p>';
+  const body = `<div class="pdf-menu">
+    <button type="button" class="opt" data-a="none"><span><b>テンプレートなしで出力</b><small>いつもの書式(A4縦5段)</small></span></button>
+    <div class="opt" style="cursor:default"><span style="flex:1;display:flex;flex-direction:column;gap:8px"><b>既存のテンプレートを使う</b><div class="tpl-list">${rows}</div><button type="button" class="btn" data-a="file" style="align-self:flex-start">テンプレートファイルを選んで出力…</button></span></div>
+    <button type="button" class="opt" data-a="new"><span><b>テンプレートを作成</b><small>会社の用紙に合わせて、表と列の位置・ページ番号・ページ計の位置を決める</small></span></button>
+  </div>`;
+  dialog({ title: 'PDF出力', body, actions: [{ label: 'やめる', value: null }] });
+  dlg.querySelector('.pdf-menu').onclick = e => {
+    const b = e.target.closest('[data-a]'); if (!b) return;
+    const a = b.dataset.a, T = list.find(t => t.id === b.dataset.id);
+    if (a === 'del'){
+      tplStore(tplList().filter(t => t.id !== T.id)); dlg.close(); pdfMenu();
+      toast(`「${T.name || '名前なし'}」を削除しました`, { action: '元に戻す', onAction: () => { tplKeep(T); if (dlg.open){ dlg.close(); pdfMenu(); } } });
+      return;
+    }
+    dlg.close();
+    if (a === 'none') runPdf(TPL0);
+    else if (a === 'use') runPdf(T);
+    else if (a === 'edit') openTplEditor(T);
+    else if (a === 'new') openTplEditor(null);
+    else if (a === 'file'){ $('#fileTpl').value = ''; $('#fileTpl').click(); }
+  };
+}
+$('#bPdf').onclick = pdfMenu;
+$('#fileTpl').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  let T; try { T = normTpl(JSON.parse(await f.text())); } catch { toast('kontemino のテンプレートファイルではありません'); return; }
+  tplKeep(T); runPdf(T);
 };
+
+/* Template editor: a full-screen page with the live preview of a real page of this project on the left and the
+   numbers on the right. Blue lines (table edges, header line, column borders) and the two marks (page number,
+   page total) can be dragged with the mouse, a pen or a finger; a finger away from them scrolls the view. */
+const TE = { T: null, page: 0, zoom: 1, s: 1, drag: null, hover: null, raf: 0, pages: null };
+const TE_HANDLES = () => {
+  const T = TE.T, h = [];
+  T.xs.forEach((x, i) => h.push({ k: `xs.${i}`, type: 'v', x, y0: T.ys[0], y1: T.ys[2] }));
+  T.ys.forEach((y, i) => h.push({ k: `ys.${i}`, type: 'h', y, x0: T.xs[0], x1: T.xs[5] }));
+  h.push({ k: 'pageNo', type: 'p', x: T.pageNo.x, y: T.pageNo.y, label: 'ページ番号' }, { k: 'total', type: 'p', x: T.total.x, y: T.total.y, label: 'ページ計' });
+  return h;
+};
+async function openTplEditor(T){
+  TE.T = normTpl(structuredClone(T || { ...TPL0, name: '' })); if (!T) TE.T.id = uid();
+  TE.page = 0; TE.pages = null;
+  await ensureBgAll(); await ensureFonts(allText() + PDF_COLS.join('') + scenes().map((s, i) => sceneLabel(s, i)).join(''));
+  await tplLoadImg(TE.T);
+  $('#tplName').value = TE.T.name;
+  $('#tplEd').hidden = false;
+  teFields(); teLayout();
+}
+function teGet(k){ return k.split('.').reduce((o, p) => o[p], TE.T); }
+function teSet(k, v){ const ps = k.split('.'), last = ps.pop(); ps.reduce((o, p) => o[p], TE.T)[last] = v; }
+function teFields(){
+  for (const el of $('#tplSide').querySelectorAll('[data-k]')){
+    if (el === document.activeElement) continue;
+    const v = teGet(el.dataset.k); el.value = typeof v === 'boolean' ? (v ? '1' : '0') : typeof v === 'number' ? +v.toFixed(1) : v;
+  }
+  $('#tplBgPrint').checked = TE.T.bgPrint; $('#tplBgPrint').disabled = !TE.T.bg; $('#tplBgDel').disabled = !TE.T.bg;
+}
+// keep the borders in order (at least 3 mm apart) and on the sheet; the header line at least 3 mm under the top
+function teConstrain(k, v){
+  const T = TE.T, [arr, i] = k.split('.');
+  if (arr === 'xs' || arr === 'ys'){
+    const a = T[arr], j = +i, max = arr === 'xs' ? A4W : A4H, gap = n => arr === 'ys' && n === 2 ? 20 : 3;   // rows need room
+    return clamp(v, j ? a[j - 1] + gap(j) : 0, j < a.length - 1 ? a[j + 1] - gap(j + 1) : max);
+  }
+  if (k === 'pad') return clamp(v, 0, 10);
+  if (/\.size$/.test(k)) return clamp(v, 2, 12);
+  if (/\.x$/.test(k)) return clamp(v, 0, A4W);
+  if (/\.y$/.test(k)) return clamp(v, 0, A4H);
+  return v;
+}
+$('#tplSide').addEventListener('input', e => {
+  const el = e.target, k = el.dataset.k; if (!k) return;
+  if (el.tagName === 'SELECT'){ teSet(k, k === 'total.split' ? el.value === '1' : el.value); }
+  else { const v = parseFloat(el.value); if (!Number.isFinite(v)) return; teSet(k, teConstrain(k, v)); }
+  TE.pages = null; teDraw();
+});
+$('#tplSide').addEventListener('change', e => { if (e.target.dataset.k) teFields(); });
+$('#tplName').oninput = e => { TE.T.name = e.target.value.slice(0, 40); };
+$('#tplBgPrint').onchange = e => { TE.T.bgPrint = e.target.checked; teDraw(); };
+$('#tplBgDel').onclick = () => { TE.T.bg = null; TE.T.bgPrint = false; teFields(); teDraw(); };
+$('#tplBgLoad').onclick = () => { $('#fileTplBg').value = ''; $('#fileTplBg').click(); };
+$('#fileTplBg').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const bmp = await createImageBitmap(f), r = bmp.width / bmp.height;
+    // stored at 200 dpi A4 as JPEG, stretched to the sheet (scans and exported sheets are the whole A4 page)
+    const cv = Object.assign(document.createElement('canvas'), { width: 1654, height: 2339 }), c = cv.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(bmp, 0, 0, cv.width, cv.height);
+    TE.T.bg = cv.toDataURL('image/jpeg', .82); await tplLoadImg(TE.T);
+    if (Math.abs(r - A4W / A4H) > .03) toast('A4縦の比率ではないため、用紙の大きさに合わせて引き伸ばしました');
+    teFields(); teDraw();
+  } catch (err) { console.error(err); toast('画像を読み込めませんでした(JPEG・PNG を使ってください)'); }
+};
+$('#tplReset').onclick = () => { const { xs, ys, pad, pageNo, total } = structuredClone(TPL0); Object.assign(TE.T, { xs, ys, pad, pageNo, total }); TE.pages = null; teFields(); teDraw(); };
+$('#tplPrev').onclick = () => { TE.page--; teDraw(); };
+$('#tplNext').onclick = () => { TE.page++; teDraw(); };
+$('#tplZoom').onchange = e => { TE.zoom = +e.target.value; teLayout(); };
+function teClose(){ $('#tplEd').hidden = true; TE.T = null; TE.pages = null; }
+$('#tplCancel').onclick = teClose;
+async function teSave(){
+  const T = TE.T; T.name = $('#tplName').value.trim().slice(0, 40) || 'テンプレート';
+  const out = { ...T }; const kept = tplKeep(out);
+  const ok = await offerFile(tplFileName(out), new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
+  if (!kept) toast('この端末には保存できませんでした(容量不足)。テンプレートファイルを使ってください。', { ms: 6000 });
+  else if (ok) toast(`テンプレート「${out.name}」を保存しました`);
+  return out;
+}
+$('#tplSave').onclick = async () => { await teSave(); };
+$('#tplSavePdf').onclick = async () => { const T = await teSave(); teClose(); runPdf(T); };
+function teLayout(){
+  if (!TE.T) return;
+  const v = $('#tplView'), w = v.clientWidth - 24, h = v.clientHeight - 24;
+  TE.s = Math.max(1, Math.min(w / A4W, h / A4H)) * TE.zoom;
+  const st = $('#tplStage'); st.style.width = `${A4W * TE.s}px`; st.style.height = `${A4H * TE.s}px`;
+  teDraw();
+}
+window.addEventListener('resize', () => { if (!$('#tplEd').hidden) teLayout(); });
+function teDraw(){
+  if (TE.raf) return;
+  TE.raf = requestAnimationFrame(() => {
+    TE.raf = 0; if (!TE.T) return;
+    const T = TE.T; TE.pages = TE.pages || pdfPages(T);
+    const N = TE.pages.length; TE.page = clamp(TE.page, 0, N - 1);
+    $('#tplPg').textContent = `${TE.page + 1} / ${N} ページ`; $('#tplPrev').disabled = TE.page <= 0; $('#tplNext').disabled = TE.page >= N - 1;
+    // the preview canvas stays under ~12 million pixels (iPad's canvas limit is about 16.7 million)
+    const dpi = Math.min(TE.s * (window.devicePixelRatio || 1), 12) * 25.4;
+    renderPdfPage(T, TE.pages[TE.page] || [], TE.page + 1, N, dpi, { canvas: $('#tplCv'), guide: true });
+    teOverlay();
+  });
+}
+function teOverlay(){
+  const ov = $('#tplOv'), dpr = window.devicePixelRatio || 1, s = TE.s;
+  ov.width = Math.round(A4W * s * dpr); ov.height = Math.round(A4H * s * dpr);
+  const c = ov.getContext('2d'); c.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
+  const blue = '#2a76b8', act = TE.drag ? TE.drag.k : TE.hover;
+  for (const h of TE_HANDLES()){
+    const on = h.k === act; c.strokeStyle = on ? '#e8892f' : blue; c.fillStyle = c.strokeStyle; c.lineWidth = (on ? 2 : 1.2) / s;
+    c.setLineDash(on ? [] : [4 / s, 3 / s]);
+    if (h.type === 'v'){ c.beginPath(); c.moveTo(h.x, h.y0 - 4); c.lineTo(h.x, h.y1 + 4); c.stroke(); }
+    else if (h.type === 'h'){ c.beginPath(); c.moveTo(h.x0 - 4, h.y); c.lineTo(h.x1 + 4, h.y); c.stroke(); }
+    else {
+      c.setLineDash([]); const r = 7 / s;
+      c.beginPath(); c.moveTo(h.x - r, h.y); c.lineTo(h.x + r, h.y); c.moveTo(h.x, h.y - r); c.lineTo(h.x, h.y + r); c.stroke();
+      c.beginPath(); c.arc(h.x, h.y, r * .55, 0, Math.PI * 2); c.stroke();
+      c.font = `700 ${11 / s}px ${UIF}`; c.textBaseline = 'bottom'; c.textAlign = h.x > A4W - 30 ? 'right' : 'left';
+      c.lineWidth = 3 / s; c.strokeStyle = '#fff'; const tx = h.x + (c.textAlign === 'right' ? -r : r), ty = h.y - r * .6;
+      c.strokeText(h.label, tx, ty); c.fillText(h.label, tx, ty);
+    }
+  }
+  c.setLineDash([]);
+}
+function teHit(mx, my, tol){
+  let best = null, bd = tol;
+  for (const h of TE_HANDLES()){
+    let d = Infinity;
+    if (h.type === 'p') d = Math.hypot(mx - h.x, my - h.y) - tol * .4;   // the marks win over lines under them
+    else if (h.type === 'v' && my >= h.y0 - 4 && my <= h.y1 + 4) d = Math.abs(mx - h.x);
+    else if (h.type === 'h' && mx >= h.x0 - 4 && mx <= h.x1 + 4) d = Math.abs(my - h.y);
+    if (d < bd){ bd = d; best = h; }
+  }
+  return best;
+}
+{
+  const ov = $('#tplOv');
+  const mm = e => { const r = ov.getBoundingClientRect(); return [(e.clientX - r.left) / TE.s, (e.clientY - r.top) / TE.s]; };
+  const snap = v => Math.round(v * 2) / 2;
+  ov.addEventListener('pointerdown', e => {
+    if (!TE.T) return;
+    const [x, y] = mm(e), h = teHit(x, y, (e.pointerType === 'touch' ? 16 : 9) / TE.s);
+    if (!h){
+      if (e.pointerType === 'touch'){ const v = $('#tplView'); TE.drag = { pan: true, cx: e.clientX, cy: e.clientY, sl: v.scrollLeft, st: v.scrollTop }; ov.setPointerCapture(e.pointerId); }
+      return;
+    }
+    e.preventDefault(); ov.setPointerCapture(e.pointerId);
+    TE.drag = { k: h.k, type: h.type, dx: h.type === 'p' ? h.x - x : 0, dy: h.type === 'p' ? h.y - y : 0 };
+    teOverlay();
+  });
+  ov.addEventListener('pointermove', e => {
+    if (!TE.T) return;
+    const d = TE.drag, [x, y] = mm(e);
+    if (!d){
+      if (e.pointerType !== 'touch'){ const h = teHit(x, y, 9 / TE.s), k = h ? h.k : null; if (k !== TE.hover){ TE.hover = k; ov.style.cursor = !h ? 'default' : h.type === 'v' ? 'ew-resize' : h.type === 'h' ? 'ns-resize' : 'move'; teOverlay(); } }
+      return;
+    }
+    if (d.pan){ const v = $('#tplView'); v.scrollLeft = d.sl - (e.clientX - d.cx); v.scrollTop = d.st - (e.clientY - d.cy); return; }
+    if (d.type === 'v') teSet(d.k, teConstrain(d.k, snap(x)));
+    else if (d.type === 'h') teSet(d.k, teConstrain(d.k, snap(y)));
+    else { teSet(`${d.k}.x`, teConstrain(`${d.k}.x`, snap(x + d.dx))); teSet(`${d.k}.y`, teConstrain(`${d.k}.y`, snap(y + d.dy))); }
+    if (d.type !== 'p') TE.pages = null;
+    teFields(); teDraw();
+  });
+  const end = () => { if (TE.drag){ TE.drag = null; if (TE.T) teOverlay(); } };
+  ov.addEventListener('pointerup', end); ov.addEventListener('pointercancel', end);
+  ov.addEventListener('pointerleave', () => { if (!TE.drag && TE.hover){ TE.hover = null; teOverlay(); } });
+}
 $('#bMp4').onclick = async () => {
   const ov = project.overlay;
   const items = [['cut', 'カット番号', '左上に C-001 の形式'], ['tc', 'タイムコード', '右上に 分:秒+コマ'], ['action', 'アクションメモ', '左上の白いボックス'], ['dialogue', '台詞', '画面下に字幕として']];
