@@ -90,6 +90,15 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 #camInfo{font-family:var(--f-num);color:var(--red)}
 .editbar{flex-wrap:nowrap;overflow-x:auto;z-index:4}
 .editbar span{font-family:var(--f-num)}
+#palBar{gap:10px}
+.pal-cmp{display:flex;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line);flex:none}
+.pal-cmp i{display:block;width:22px;height:22px}
+#palBar label{display:inline-flex;align-items:center;gap:5px;color:var(--mute);font-weight:500}
+#palBar input[type=range]{width:110px;height:12px;margin:0;-webkit-appearance:none;appearance:none;border-radius:6px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);touch-action:none}
+#palBar input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #333;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+#palBar input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #333}
+#palBar output{font-family:var(--f-num);min-width:2.2em;color:var(--ink);font-weight:500}
+#palHex{font-family:var(--f-num);color:var(--mute);font-weight:500}
 .stage.edit-open #camBar,.stage.edit-open #clipBar,.stage.edit-open #selBar{display:none}
 #bgInfo{font-family:var(--f-ui);color:var(--mute);font-weight:500}
 #tImg[aria-expanded=true]{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
@@ -298,7 +307,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
         <button type="button" id="tFill" data-tool="fill" aria-pressed="false" title="塗り:線の下に太いペンで塗る (F)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M2.5 13.5c2-.3 3-1.4 3.4-3"/><path d="M5.9 10.5l1.6 1.6 6-6.4a1.6 1.6 0 00-2.2-2.3z"/><path d="M8.5 13.5h5" stroke-width="2.6" stroke-linecap="round" opacity=".45"/></svg></button>
         <button type="button" id="tEraser" data-tool="eraser" aria-pressed="false" title="消しゴム:なぞった部分を消す (E)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6 13.5h7.5"/><path d="M2.8 9.7l6.4-6.4a1.4 1.4 0 012 0l2.5 2.5a1.4 1.4 0 010 2L8.2 13.3H5.4z"/><path d="M6 6.5l4.5 4.5"/></svg></button>
         <button type="button" id="tLasso" data-tool="lasso" aria-pressed="false" title="投げ縄:囲んだ線を選んで移動・拡大縮小・回転・削除 (L)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2.2 1.8"><path d="M8 2.5c3.3 0 5.8 1.6 5.8 3.7S11.3 10 8 10 2.2 8.3 2.2 6.2 4.7 2.5 8 2.5z"/><path d="M5 9.5c-.6 1.5-.2 3 1.4 4" stroke-dasharray="none"/></svg></button>
-        <button type="button" id="tCamera" data-tool="camera" aria-pressed="false" title="カメラ:カットの中にキーを打ち、枠を動かす(拡大縮小・移動・回転) (C)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="1.8" y="3.5" width="12.4" height="9" rx="1"/><rect x="5" y="5.8" width="6" height="4.4" stroke-dasharray="1.6 1.2"/></svg></button>
+        <button type="button" id="tCamera" data-tool="camera" aria-pressed="false" title="カメラ:カットの中にキーを打ち、枠を動かす(拡大縮小・移動・回転) (K)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="1.8" y="3.5" width="12.4" height="9" rx="1"/><rect x="5" y="5.8" width="6" height="4.4" stroke-dasharray="1.6 1.2"/></svg></button>
       </div>
       <div class="swatches" id="swatches" role="group" aria-label="色"></div>
       <label class="size" id="sizeBox"><span id="sizeLab">太さ</span><input id="tSize" type="range" min="0" max="1000" value="300"><output id="tSizeOut">5</output></label>
@@ -328,10 +337,11 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <div class="selbar cambar editbar" id="bgBar" role="toolbar" aria-label="下絵" hidden><span id="bgInfo">下絵</span><button class="btn" id="bgLoad" type="button" title="画像ファイルを下絵として読み込む">読み込み</button><button class="btn" id="bgPaste" type="button" title="クリップボードの画像を下絵にする">クリップボード</button><button class="btn danger" id="bgDel" type="button" title="このパネルの下絵を削除">削除</button></div>
       <div class="selbar clipbar" id="clipBar" hidden><span id="clipName">音声</span><label class="size">音量<input id="clipGain" type="range" min="0" max="200" value="100"></label><output id="clipGainOut">100%</output><button class="btn" id="clipSplit" type="button" title="再生ヘッドの位置でこの音声を2つに分ける">分割</button><button class="btn danger" id="clipDel" type="button" title="この音声クリップを削除 (Delete)">削除</button><button class="btn" id="clipNone" type="button">閉じる</button></div>
       <div class="selbar cambar" id="camBar" hidden><span id="camInfo" title="枠をドラッグで移動・角で拡大縮小・上の丸いつまみで回転(Shiftで15°ごと)。動かした時点にキーが打たれます。枠の外をドラッグすると紙が動きます">0+0</span><button class="btn" id="camKey" type="button" title="今の枠をこの時点のキーにする(止めにも使う)">◆ キー</button><button class="btn" id="camDelKey" type="button" title="この時点のキーを削除 (Delete)">キー削除</button><label class="chk" title="動き始めと終わりをゆっくりにする"><input type="checkbox" id="camEase">フェアリング</label><input type="text" id="camLabel" placeholder="表記(自動)" title="PDFに書く表記。空欄なら動きから自動(PAN・T.U・T.B・ROLL)" maxlength="20" autocomplete="off"><button class="btn danger" id="camClear" type="button" title="このカットのカメラワークを消す">消す</button></div>
+      <div class="selbar cambar editbar" id="palBar" role="toolbar" aria-label="色の変更" hidden><span class="pal-cmp" title="左: 今の色 / 右: 新しい色"><i id="palOld"></i><i id="palNew"></i></span><label>H<input id="palH" type="range" min="0" max="359" step="1"><output id="palHOut"></output></label><label>S<input id="palS" type="range" min="0" max="100" step="1"><output id="palSOut"></output></label><label>V<input id="palV" type="range" min="0" max="100" step="1"><output id="palVOut"></output></label><span id="palHex"></span><button class="btn" id="palReset" type="button" title="この色を最初の色に戻す(確定で反映)">初期の色</button><button class="btn" id="palCancel" type="button" title="変更をやめる (Esc)">キャンセル</button><button class="btn primary" id="palOk" type="button" title="この色でパレットを変える(プロジェクトに保存)">確定</button></div>
       <div class="selbar cambar editbar" id="panelBar" role="toolbar" aria-label="パネル" hidden><span id="panelInfo">パネル 1-1</span><button class="btn" id="nBefore" type="button" title="選んでいるパネルの前に白紙のパネルを追加">＋ 前に追加</button><button class="btn" id="nAfter" type="button" title="選んでいるパネルの後に白紙のパネルを追加">＋ 後に追加</button><button class="btn" id="nDup" type="button" title="選んでいるパネルを複製して後に追加">複製</button><button class="btn" id="nLeft" type="button" title="カットの中で前へ移動">← 前へ移動</button><button class="btn" id="nRight" type="button" title="カットの中で後へ移動">後へ移動 →</button><button class="btn danger" id="nDel" type="button" title="選んでいるパネルを削除">削除</button></div>
       <div class="selbar cambar editbar" id="cutBar" role="toolbar" aria-label="カット" hidden><span id="cutInfo">CUT 1</span><button class="btn" id="cScene" type="button" aria-pressed="false" title="このカットからを新しいシーンにする(最初のカットは常にシーンの始まり)">シーンの始まり</button><button class="btn" id="cBefore" type="button" title="このカットの前に新しいカットを追加">＋ 前に追加</button><button class="btn" id="cAfter" type="button" title="このカットの後に新しいカットを追加">＋ 後に追加</button><button class="btn" id="cLeft" type="button">← 前へ移動</button><button class="btn" id="cRight" type="button">後へ移動 →</button><button class="btn" id="cSplit" type="button" title="選んでいるパネルから後ろを新しいカットにする">ここで分割</button><button class="btn" id="cMerge" type="button" title="このカットのパネルを前のカットの後ろにつなげる">前のカットと結合</button><button class="btn danger" id="cDel" type="button">カットを削除</button></div>
       <div class="selbar cambar editbar" id="audioBar" role="toolbar" aria-label="音声" hidden><span id="recInfo">録音ボタンで録音を始めます</span><button class="btn" id="aFile" type="button" title="音声ファイルを再生位置に読み込む">ファイル読み込み</button><button class="btn icon rec" id="aRec" type="button" title="録音を開始" aria-label="録音"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="5"/></svg></button><button class="btn icon" id="aPlay" type="button" title="録音した音声を確認" aria-label="再生" disabled><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.8v10.4a.6.6 0 00.9.5l8.2-5.2a.6.6 0 000-1L4.9 2.3a.6.6 0 00-.9.5z"/></svg></button><button class="btn primary" id="aSave" type="button" title="録音した音声を再生位置に置く" disabled>保存</button></div>
-      <div class="stage-hint" id="stageHint">ホイールで移動 · Ctrl+ホイールで拡大 · Alt+ドラッグか中ボタンで紙を動かす</div>
+      <div class="stage-hint" id="stageHint">ホイールで拡大縮小 · Shift+ドラッグか中ボタンで紙を動かす · C・Vで回転</div>
       <div class="cut-tag" id="cutTag" aria-live="polite"><span class="tag-sc" id="tagScene"></span><span id="tagCut">1-1 (3+0)</span></div>
       <div class="play-tag" id="playTag" hidden>PLAY</div>
     </div>
@@ -432,7 +442,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.14.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.15.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -577,15 +587,22 @@ function setCamKeys(cut, keys, base){
 }
 
 /* ---------- tool settings (kept per device) ---------- */
-const toolCfg = { pen: { size: 5, color: '#1b1f24' }, fill: { size: 48, color: '#c4c9cf' }, eraser: { size: 24 } };
+// pen / fill remember a palette slot (0-7); `color` is that slot's colour in the open project's palette
+const toolCfg = { pen: { size: 5, slot: 0, color: PALETTE[0][0] }, fill: { size: 48, slot: 2, color: PALETTE[2][0] }, eraser: { size: 24 } };
 try {
   const s = JSON.parse(localStorage.getItem('konte.tools') || 'null');
   if (s) for (const k of Object.keys(toolCfg)){
     const v = s[k] || {}; const [mn, mx] = TOOLRANGE[k];
     if (typeof v.size === 'number' && isFinite(v.size)) toolCfg[k].size = clamp(v.size, mn, mx);
-    if (k !== 'eraser' && PALETTE.some(p => p[0] === v.color)) toolCfg[k].color = v.color;
+    if (k === 'eraser') continue;
+    if (Number.isInteger(v.slot) && v.slot >= 0 && v.slot < PALETTE.length) toolCfg[k].slot = v.slot;
+    else { const i = PALETTE.findIndex(p => p[0] === v.color); if (i >= 0) toolCfg[k].slot = i; }
+    toolCfg[k].color = PALETTE[toolCfg[k].slot][0];
   }
 } catch {}
+// the open project's palette: 8 colours (project.palette, or the built-in one when it has none)
+const palOf = () => (project && project.palette) || PALETTE.map(p => p[0]);
+function syncToolColors(){ const pal = palOf(); for (const k of ['pen', 'fill']) toolCfg[k].color = pal[toolCfg[k].slot]; }
 function saveToolCfg(){ try { localStorage.setItem('konte.tools', JSON.stringify(toolCfg)); } catch {} }
 
 /* ---------- storage on this device (IndexedDB) ---------- */
@@ -1014,6 +1031,14 @@ function panBy(dx, dy, tx0 = view.tx, ty0 = view.ty){
 }
 const ZMIN = .1;
 function zoomAt(px, py, ns){ ns = clamp(ns, ZMIN, 8); const X = (px - (view.bx + view.tx)) / view.s, Y = (py - (view.by + view.ty)) / view.s; view.tx = px - view.bx - X * ns; view.ty = py - view.by - Y * ns; view.s = ns; applyView(); }
+// next zoom on the 0.1x grid (an off-grid zoom from a pinch snaps to the grid first)
+function zoomStep(s, dir){ const t = Math.round(s * 10 * 1000) / 1000; return clamp((dir > 0 ? Math.floor(t) + 1 : Math.ceil(t) - 1) / 10, ZMIN, 8); }
+// C / V: turn the view 5° counter-clockwise / clockwise around the middle of the stage (snapped to 5° steps)
+function rotateViewStep(dir){
+  if (playing) return;
+  const st = 5 * Math.PI / 180; let r = (Math.round(view.rot / st) + dir) * st; r = Math.atan2(Math.sin(r), Math.cos(r));
+  view.rot = Math.abs(r) < 1e-9 ? 0 : r; applyView();
+}
 // Show the whole paper (for a normal panel: the screen at its usual size).
 function fitView(){
   const r = stage.getBoundingClientRect(), m = r.width < 500 ? 10 : 22, k = view.fw / W;
@@ -1439,7 +1464,7 @@ stage.addEventListener('pointerdown', e => {
     const h = hitSel(sx, sy, touch);
     if (h){ e.preventDefault(); startXform(h.kind, { pid: e.pointerId, P0: P, corner: h.i }); return; }
   }
-  if (touch){ pan(); return; }
+  if (touch || e.shiftKey){ pan(); return; }
   e.preventDefault();
   if (Ed.tool === 'lasso'){
     Ed.sel = null; renderSelUI();
@@ -1578,10 +1603,21 @@ function endAct(e){
 stage.addEventListener('pointerup', endPtr);
 stage.addEventListener('pointercancel', endPtr);
 stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse'){ hover = null; drawOverlay(); } });
+/* Wheel: zoom around the pointer in 0.1x steps (one step per mouse-wheel notch; small trackpad deltas add up first).
+   A trackpad pinch (ctrlKey) zooms smoothly; a sideways scroll moves the paper. */
+let wheelAcc = 0, wheelT = 0;
 stage.addEventListener('wheel', e => {
   e.preventDefault(); const [x, y] = stageXY(e.clientX, e.clientY);
-  if (e.ctrlKey || e.metaKey) zoomAt(x, y, view.s * Math.exp(-e.deltaY * 0.01));
-  else panBy(-e.deltaX, -e.deltaY);
+  if (e.ctrlKey || e.metaKey){ zoomAt(x, y, view.s * Math.exp(-e.deltaY * 0.01)); return; }
+  const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 800 : 1, dx = e.deltaX * unit, dy = e.deltaY * unit;
+  if (Math.abs(dx) > Math.abs(dy)){ panBy(-dx, 0); return; }
+  if (!dy) return;
+  if (e.timeStamp - wheelT > 300) wheelAcc = 0;
+  wheelT = e.timeStamp;
+  let n = 0;
+  if (Math.abs(dy) >= 40){ n = Math.sign(dy); wheelAcc = 0; }
+  else { wheelAcc += dy; if (Math.abs(wheelAcc) >= 100){ n = Math.sign(wheelAcc); wheelAcc = 0; } }
+  if (n) zoomAt(x, y, zoomStep(view.s, -n));
 }, { passive: false });
 // keep Safari from zooming the whole page with a pinch (the stage handles pinches itself)
 for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
@@ -2325,12 +2361,13 @@ let editBar = null;
 function setEditBar(which){
   editBar = which;
   if (act && act.type === 'bgx') cancelAct();
-  $('#panelBar').hidden = which !== 'panel'; $('#cutBar').hidden = which !== 'cut'; $('#audioBar').hidden = which !== 'audio'; $('#bgBar').hidden = which !== 'bg';
+  $('#panelBar').hidden = which !== 'panel'; $('#cutBar').hidden = which !== 'cut'; $('#audioBar').hidden = which !== 'audio'; $('#bgBar').hidden = which !== 'bg'; $('#palBar').hidden = which !== 'pal';
+  if (which !== 'pal' && palEdit){ palEdit = null; renderSwatches(); }
   $('#tImg').setAttribute('aria-expanded', which === 'bg');
   $('#pAddPanel').setAttribute('aria-expanded', which === 'panel'); $('#pAdd').setAttribute('aria-expanded', which === 'cut'); $('#pAudio').setAttribute('aria-expanded', which === 'audio');
   stage.classList.toggle('edit-open', !!which);
   if (which !== 'audio'){ if (recording()) stopRec(true); stopTake(); }
-  if (which === 'audio') renderRec(); else if (which === 'bg') renderBgUI(); else if (which) renderDetail();
+  if (which === 'audio') renderRec(); else if (which === 'bg') renderBgUI(); else if (which === 'pal') renderPalBar(); else if (which) renderDetail();
   renderHint(); drawOverlay();
 }
 $('#pAddPanel').onclick = () => setEditBar(editBar === 'panel' ? null : 'panel');
@@ -2338,11 +2375,18 @@ $('#pAdd').onclick = () => setEditBar(editBar === 'cut' ? null : 'cut');
 document.addEventListener('pointerdown', e => {
   // the audio bar stays open (the playhead may be moved before saving a take); it closes with its button, Esc or 保存
   // so does the 下絵 bar (the 下絵 is moved on the stage while it is open)
-  if (editBar && editBar !== 'audio' && editBar !== 'bg' && !e.target.closest('#panelBar, #cutBar, #pAddPanel, #pAdd')) setEditBar(null);
+  if (editBar && editBar !== 'audio' && editBar !== 'bg' && !e.target.closest('#panelBar, #cutBar, #pAddPanel, #pAdd, #palBar, #swatches')) setEditBar(null);
 }, true);
 
 /* ---------- tools ---------- */
-$('#swatches').innerHTML = PALETTE.map(([c, n]) => `<button type="button" class="sw" data-c="${c}" style="background:${c}" title="${n}" aria-label="${n}" aria-pressed="false"></button>`).join('');
+function renderSwatches(){
+  const pal = palOf(), box = $('#swatches');
+  if (box.children.length !== pal.length) box.innerHTML = pal.map((c, i) => `<button type="button" class="sw" data-i="${i}" aria-pressed="false"></button>`).join('');
+  pal.forEach((c, i) => {
+    const b = box.children[i], shown = palEdit && palEdit.i === i ? palEdit.c : c, n = c === PALETTE[i][0] ? PALETTE[i][1] : '色' + (i + 1);
+    b.style.background = shown; b.title = n + '(2回クリックで色を変更)'; b.setAttribute('aria-label', n);
+  });
+}
 const sizeToSlider = (tool, v) => { const [a, b] = TOOLRANGE[tool]; return Math.round(Math.log(v / a) / Math.log(b / a) * 1000); };
 const sliderToSize = (tool, s) => { const [a, b] = TOOLRANGE[tool]; const v = a * Math.pow(b / a, s / 1000); return v < 10 ? Math.round(v * 2) / 2 : Math.round(v); };
 function renderTools(){
@@ -2350,7 +2394,8 @@ function renderTools(){
   for (const b of document.querySelectorAll('.seg [data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === t);
   const colored = t === 'pen' || t === 'fill';
   $('#swatches').classList.toggle('is-off', !colored);
-  for (const s of $('#swatches').children) s.setAttribute('aria-pressed', colored && s.dataset.c === toolCfg[t].color);
+  renderSwatches();
+  for (const s of $('#swatches').children) s.setAttribute('aria-pressed', colored && +s.dataset.i === toolCfg[t].slot);
   const noSize = t === 'lasso' || t === 'camera';
   $('#sizeBox').style.visibility = noSize ? 'hidden' : '';   // keep its space so the paper does not jump
   if (!noSize){ $('#tSize').value = sizeToSlider(t, toolCfg[t].size); $('#tSizeOut').textContent = toolCfg[t].size; $('#sizeLab').textContent = { pen: '線の太さ', fill: '塗りの太さ', eraser: '消しゴム' }[t]; }
@@ -2364,11 +2409,59 @@ function setTool(t){
   Ed.tool = t; renderTools(); renderCamUI(); renderSelUI(); renderUndo(); drawOverlay();
 }
 for (const b of document.querySelectorAll('.seg [data-tool]')) b.onclick = () => setTool(b.dataset.tool);
+/* Swatches: a click picks the colour for the pen / fill; a second click on the same swatch within 450 ms
+   (counted by hand so that it also works with a finger or Apple Pencil) opens the palette bar to change that colour. */
+let swLast = { i: -1, t: 0 };
 $('#swatches').addEventListener('click', e => {
   const b = e.target.closest('.sw'); if (!b) return;
+  const i = +b.dataset.i, now = performance.now(), twice = swLast.i === i && now - swLast.t < 450;
+  swLast = twice ? { i: -1, t: 0 } : { i, t: now };
   if (Ed.tool !== 'pen' && Ed.tool !== 'fill') setTool('pen');
-  toolCfg[Ed.tool].color = b.dataset.c; saveToolCfg(); renderTools();
+  toolCfg[Ed.tool].slot = i; syncToolColors(); saveToolCfg();
+  if (twice) openPalEdit(i);
+  else if (editBar === 'pal' && palEdit && palEdit.i !== i) openPalEdit(i);   // another swatch while the bar is open: edit that one
+  renderTools();
 });
+/* ---------- palette editing (HSV) ---------- */
+let palEdit = null;   // { i: slot, c0: colour before, c: colour being made, h, s, v }
+function hsvToHex(h, s, v){
+  s /= 100; v /= 100; const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return '#' + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+}
+function hexToHsv(hex){
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+  let h = 0; if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: Math.round((h * 60 + 360) % 360) % 360, s: Math.round(mx ? d / mx * 100 : 0), v: Math.round(mx * 100) };
+}
+function openPalEdit(i){
+  const c = palOf()[i]; palEdit = { i, c0: c, c, ...hexToHsv(c) };
+  if (editBar !== 'pal') setEditBar('pal'); else renderPalBar();
+}
+function renderPalBar(){
+  const P = palEdit; if (!P) return;
+  $('#palH').value = P.h; $('#palS').value = P.s; $('#palV').value = P.v;
+  $('#palHOut').textContent = P.h + '°'; $('#palSOut').textContent = P.s; $('#palVOut').textContent = P.v;
+  $('#palOld').style.background = P.c0; $('#palNew').style.background = P.c; $('#palHex').textContent = P.c.toUpperCase();
+  $('#palReset').disabled = P.c === PALETTE[P.i][0];
+  // slider tracks show what each slider does with the other two kept
+  $('#palH').style.background = `linear-gradient(to right,${[0, 60, 120, 180, 240, 300, 359].map(h => hsvToHex(h, Math.max(P.s, 35), Math.max(P.v, 60))).join(',')})`;
+  $('#palS').style.background = `linear-gradient(to right,${hsvToHex(P.h, 0, P.v)},${hsvToHex(P.h, 100, P.v)})`;
+  $('#palV').style.background = `linear-gradient(to right,#000,${hsvToHex(P.h, P.s, 100)})`;
+  renderSwatches();
+}
+for (const k of ['h', 's', 'v']) $('#pal' + k.toUpperCase()).addEventListener('input', e => {
+  if (!palEdit) return; palEdit[k] = +e.target.value; palEdit.c = hsvToHex(palEdit.h, palEdit.s, palEdit.v); renderPalBar();
+});
+$('#palReset').onclick = () => { if (!palEdit) return; const c = PALETTE[palEdit.i][0]; Object.assign(palEdit, { c }, hexToHsv(c)); renderPalBar(); };
+$('#palCancel').onclick = () => setEditBar(null);
+// 確定: the swatch takes the new colour (saved in the project). Lines already drawn keep their colours.
+$('#palOk').onclick = () => {
+  const P = palEdit; if (!P) return;
+  const pal = palOf().slice(); pal[P.i] = P.c; const n = normPalette(pal);
+  if (n) project.palette = n; else delete project.palette;
+  palEdit = null; syncToolColors(); setEditBar(null); renderTools(); changed();
+};
 function setSize(v){ const t = Ed.tool; if (t === 'lasso' || t === 'camera' || !v) return; const [a, b] = TOOLRANGE[t]; toolCfg[t].size = clamp(v, a, b); saveToolCfg(); renderTools(); drawOverlay(); }
 $('#tSize').addEventListener('input', e => setSize(sliderToSize(Ed.tool, +e.target.value)));
 $('#tUndo').onclick = () => undoAny(false);
@@ -2490,6 +2583,7 @@ document.addEventListener('keydown', e => {
   if (mod && e.key.toLowerCase() === 's'){ e.preventDefault(); saveProject(); return; }
   if (e.key === 'Alt') altDown = true;
   if (typing || $('#dlg').open || !$('#tplEd').hidden) return;
+  if (e.target.type === 'range' && e.key.startsWith('Arrow')) return;   // arrows move a focused slider
   if (mod && e.key.toLowerCase() === 'z'){ e.preventDefault(); undoAny(e.shiftKey); return; }
   if (mod && e.key.toLowerCase() === 'y'){ e.preventDefault(); undoAny(true); return; }
   if (mod && e.key.toLowerCase() === 'c' && Ed.sel){ e.preventDefault(); copySel(); return; }
@@ -2501,7 +2595,8 @@ document.addEventListener('keydown', e => {
   else if (k === 'f') setTool('fill');
   else if (k === 'e') setTool('eraser');
   else if (k === 'l') setTool('lasso');
-  else if (k === 'c') setTool('camera');
+  else if (k === 'k') setTool('camera');
+  else if (k === 'c' || k === 'v') rotateViewStep(k === 'c' ? -1 : 1);
   else if ((e.key === 'Delete' || e.key === 'Backspace') && Ed.tool === 'camera' && !selClip){ e.preventDefault(); $('#camDelKey').click(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && Ed.sel){ e.preventDefault(); deleteSel(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && selClip){ e.preventDefault(); deleteClip(); }
@@ -2648,9 +2743,16 @@ function normalize(p){
   if (!out.cuts.length) out.cuts = [blankCut()];
   if (!out.cuts[0].scene) out.cuts[0].scene = { name: '' };
   out.audio = normalizeAudio(p.audio);
+  const pal = normPalette(p.palette); if (pal) out.palette = pal;
   return out;
 }
 const finite = v => typeof v === 'number' && Number.isFinite(v);
+// 8 '#rrggbb' colours; null when missing, malformed, or the same as the built-in palette
+function normPalette(a){
+  if (!Array.isArray(a) || a.length !== PALETTE.length || !a.every(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c))) return null;
+  const out = a.map(c => c.toLowerCase());
+  return out.every((c, i) => c === PALETTE[i][0]) ? null : out;
+}
 // The paper must contain the screen and may grow up to 3 screens in each direction.
 function normPaper(o){
   if (!o || ![o.x, o.y, o.w, o.h].every(finite)) return null;
@@ -2712,6 +2814,8 @@ async function loadProject(p, states, unsaved, auds = new Map()){
   await ensureBgAll();
   selPid = null; playhead = 0;
   $('#title').value = project.title; $('#sampleNote').hidden = !project.sample;
+  if (editBar === 'pal') setEditBar(null);
+  syncToolColors(); renderTools();
   buildTimeline(); selectPanel(project.cuts[0].panels[0].id, true); renderDetail(); fitView();
   renderStatus(); persist();
   decodeAllAssets();
@@ -3601,6 +3705,8 @@ function buildSample(){
   }
   await ensureBgAll();
   $('#title').value = project.title; $('#sampleNote').hidden = !project.sample;
+  if (editBar === 'pal') setEditBar(null);
+  syncToolColors(); renderTools();
   buildTimeline(); selectPanel(project.cuts[0].panels[0].id, true); renderDetail(); renderStatus(); renderUndo();
   if (!loaded || migrated) persist();
   decodeAllAssets();
