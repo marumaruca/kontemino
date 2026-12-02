@@ -120,6 +120,8 @@ async def main():
         check('re-record discards the take', await ev('Rec.take === null'))
         await page.wait_for_timeout(1200); await page.click('#aRec'); await page.wait_for_function('Rec.take && !Rec.busy')
         check('take recorded', await ev('Rec.take.dur') > first, f"{first} / {await ev('Rec.take.dur')}")
+        boosted = await ev('(() => { const b = new AudioBuffer({ length: 5, sampleRate: 48000 }); b.getChannelData(0).set([.1, -.3, .4, .6, -1]); boostTake(b); return [...b.getChannelData(0)].map(v => Math.round(v * 1000) / 1000); })()')
+        check('take boosted x2 with a soft limit', boosted == [0.2, -0.6, 0.8, 0.993, -1.0], str(boosted))
         await page.click('#aPlay'); check('take plays', await ev('!!Rec.src')); await page.click('#aPlay')
         await page.click('#aSave'); await page.wait_for_function('allClips().length === 2')
         rec = await ev("(() => { const x = findClip(selClip), a = assets.get(x.c.asset); return [x.ti, x.c.start, a.name, a.ext, !!a.buf, $('#audioBar').hidden]; })()")

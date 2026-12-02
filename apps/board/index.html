@@ -331,7 +331,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.10.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.10.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -1834,7 +1834,7 @@ async function finishRec(mr){
     const blob = new Blob(chunks, { type: mr.mimeType || chunks[0].type || 'audio/webm' });
     const buf = await audioCtx().decodeAudioData(await blob.arrayBuffer());
     if (!buf.length) throw new Error('empty');
-    Rec.take = { buf, dur: buf.duration };
+    boostTake(buf); Rec.take = { buf, dur: buf.duration };
   } catch (e) { console.error(e); Rec.take = null; toast('録音を読み込めませんでした。もう一度録音してください。', { ms: 5000 }); }
   Rec.busy = false; renderRec();
 }
@@ -1845,6 +1845,15 @@ function playTake(){
   const s2 = ctx.createBufferSource(); s2.buffer = Rec.take.buf; s2.connect(ctx.destination);
   s2.onended = () => { if (Rec.src === s2){ Rec.src = null; renderRec(); } };
   Rec.src = s2; s2.start(); renderRec();
+}
+// Takes are recorded at twice the mic level (the iPad's built-in mic is quiet; clips can be turned down later with 音量).
+// Above 0.8 the doubled signal is bent smoothly toward 1.0 instead of clipping.
+const REC_GAIN = 2, LIM_T = .8;
+function boostTake(buf){
+  for (let c = 0; c < buf.numberOfChannels; c++){
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < d.length; i++){ const v = d[i] * REC_GAIN, a = Math.abs(v); d[i] = a <= LIM_T ? v : Math.sign(v) * (LIM_T + (1 - LIM_T) * Math.tanh((a - LIM_T) / (1 - LIM_T))); }
+  }
 }
 // 16-bit PCM WAV, mono (the mic is mono in practice; a stereo take is folded down)
 function wavBlob(buf){
