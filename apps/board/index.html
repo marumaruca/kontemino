@@ -62,6 +62,8 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 
 /* main */
 .main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 320px}
+.main.no-sheet{grid-template-columns:minmax(0,1fr)}
+.main.no-sheet .sheet{display:none}
 .work{display:flex;flex-direction:column;min-width:0;min-height:0}
 .tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-block:7px;padding-left:var(--gut-l);padding-right:12px;border-bottom:1px solid var(--line);background:var(--panel)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
@@ -88,18 +90,23 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 #camInfo{font-family:var(--f-num);color:var(--red)}
 .editbar{flex-wrap:nowrap;overflow-x:auto;z-index:4}
 .editbar span{font-family:var(--f-num)}
-.stage.edit-open #camBar,.stage.edit-open #clipBar{display:none}
+.stage.edit-open #camBar,.stage.edit-open #clipBar,.stage.edit-open #selBar{display:none}
+#bgInfo{font-family:var(--f-ui);color:var(--mute);font-weight:500}
+#tImg[aria-expanded=true]{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
 .transport .btn[aria-expanded=true]{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
-.paper{position:absolute;left:0;top:0;transform-origin:0 0;background:var(--paper);box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 30px rgba(20,30,40,.14)}
+.paper{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:var(--paper);box-shadow:0 1px 2px rgba(0,0,0,.18),0 8px 30px rgba(20,30,40,.14)}
 .paper canvas,.paper img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.paper img{transform-origin:50% 50%}
 .scr{position:absolute;pointer-events:none}
 .scr.is-big{outline:1.5px solid rgba(42,118,184,.55)}
 .pedge{position:absolute;outline:1px dashed rgba(110,120,130,.7);pointer-events:none}
-.safe{position:absolute;inset:5%;border:1px dashed rgba(42,118,184,.6);pointer-events:none}
-.safe::after{content:"";position:absolute;inset:5.6%;border:1px dotted rgba(42,118,184,.45)}
+.thirds{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.thirds path{fill:none;stroke:rgba(42,118,184,.6);stroke-width:1;stroke-dasharray:4 3;vector-effect:non-scaling-stroke}
+.thirds path.cross{stroke-dasharray:none}
 #ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .stage-hint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--mute);pointer-events:none}
-.cut-tag{position:absolute;left:0;top:0;font:600 20px/1 var(--f-num);color:#1b1f24;background:rgba(255,255,255,.55);padding:5px 9px;border-radius:6px;pointer-events:none;opacity:.75;white-space:nowrap;z-index:1}
+.cut-tag{position:absolute;left:12px;top:10px;display:flex;flex-direction:column;gap:3px;font:600 16px/1.1 var(--f-num);color:var(--ink);background:var(--raise);border:1px solid var(--line);padding:5px 9px;border-radius:7px;pointer-events:none;opacity:.85;white-space:nowrap;z-index:1;max-width:calc(100% - 24px);overflow:hidden}
+.cut-tag .tag-sc{font:700 12px/1.2 var(--f-ui);color:var(--red);overflow:hidden;text-overflow:ellipsis}
 .play-tag{position:absolute;right:12px;top:10px;font:600 12px var(--f-num);color:var(--red);background:var(--raise);border:1px solid var(--line);padding:3px 8px;border-radius:99px}
 
 /* sheet */
@@ -182,6 +189,19 @@ textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .ckeys{position:absolute;left:0;right:0;bottom:1px;height:14px;pointer-events:none;z-index:2}
 .ckey{position:absolute;bottom:2px;width:9px;height:9px;margin-left:-5px;transform:rotate(45deg);background:var(--red);border:1.5px solid #fff;box-sizing:border-box;pointer-events:auto;cursor:ew-resize;touch-action:none}
 .ckey::after{content:"";position:absolute;inset:-7px}
+/* compact timeline: cut numbers and lengths only, no editing (the playhead still moves) */
+.tl.is-compact .tl-inner{height:76px}
+.tl.is-compact .track{height:26px;touch-action:none;cursor:ew-resize}
+.tl.is-compact .blk{top:2px;height:22px;cursor:ew-resize}
+.tl.is-compact .blk.is-scene .pnl,.tl.is-compact .pnl{top:0}
+.tl.is-compact .blk-top{position:relative;z-index:1;padding-top:4px}
+.tl.is-compact .blk-th,.tl.is-compact .blk-h,.tl.is-compact .ckeys,.tl.is-compact .aclip canvas,.tl.is-compact .aname,.tl.is-compact .ah{display:none}
+.tl.is-compact .pnl+.pnl{border-left:1px solid var(--mute)}
+.tl.is-compact .alane{height:14px;touch-action:none;cursor:ew-resize}
+.tl.is-compact .alane[data-t="0"]{top:48px}
+.tl.is-compact .alane[data-t="1"]{top:62px}
+.tl.is-compact .aclip{top:2px;bottom:2px;border-radius:3px;cursor:ew-resize}
+.tl.is-compact .alabel{margin-top:0;padding:0 4px;font-size:9px;line-height:12px}
 .playhead{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--red);pointer-events:none;z-index:6}
 .playhead::before{content:"";position:absolute;left:-7px;top:0;border:6px solid transparent;border-top:8px solid var(--red)}
 
@@ -253,14 +273,15 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <span class="sep"></span>
       <button class="btn icon" id="tUndo" type="button" title="元に戻す (Ctrl+Z)" aria-label="元に戻す"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3L2 6l3 3"/><path d="M2.5 6H10a4 4 0 010 8H7"/></svg></button>
       <button class="btn icon" id="tRedo" type="button" title="やり直す (Ctrl+Shift+Z)" aria-label="やり直す"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3l3 3-3 3"/><path d="M13.5 6H6a4 4 0 000 8h3"/></svg></button>
-      <button class="btn" id="tImg" type="button" title="画像を下絵として読み込む(線・塗りの下に敷かれます)">下絵</button>
+      <button class="btn" id="tImg" type="button" aria-expanded="false" aria-controls="bgBar" title="下絵(線・塗りの下に敷く画像)の読み込み・移動・拡大縮小・回転">下絵</button>
       <button class="btn" id="tPaper" type="button" title="描ける範囲(画用紙)を画面より広げる。PAN・T.B用の大判">画用紙</button>
       <button class="btn danger" id="tClear" type="button" title="このカットの絵を消す">全消去</button>
       <span class="spacer"></span>
-      <label class="chk" title="タッチは移動・拡大だけにして、スタイラスでのみ描きます"><input type="checkbox" id="tPenOnly">指で描かない</label>
-      <label class="chk"><input type="checkbox" id="tSafe" checked>セーフ枠</label>
+      <button class="btn" id="tFlip" type="button" title="このパネルの絵をカメラの枠の中央を軸に左右反転する(もう一度押すと戻る)">反転</button>
+      <label class="chk" title="画面を縦横に3等分する線と中央の十字"><input type="checkbox" id="tSafe" checked>3分割線</label>
       <label class="chk" title="画面の外の暗い部分を白くして、枠の外にも描けるようにします。PDFには画用紙とカメラの枠の範囲が出ます"><input type="checkbox" id="tOut">枠外を表示</label>
-      <button class="btn" id="tFit" type="button" title="紙全体を表示">全体</button>
+      <button class="btn" id="tFit" type="button" title="紙全体を表示(回転も戻す)">全体</button>
+      <button class="btn icon" id="tSheet" type="button" aria-expanded="true" title="右の欄を隠す" aria-label="右の欄を隠す"><svg viewBox="0 0 16 16" fill="currentColor" id="sheetIco"><path d="M5 3l7 5-7 5z"/></svg></button>
     </div>
     <div class="stage" id="stage">
       <div class="paper" id="paper">
@@ -268,20 +289,21 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
         <canvas id="cvFill" width="960" height="540" aria-hidden="true"></canvas>
         <canvas id="cvLine" width="960" height="540" aria-label="カットの絵"></canvas>
         <canvas id="cvLive" width="960" height="540" aria-hidden="true"></canvas>
-        <div class="pedge" id="pedge" hidden></div><div class="scr" id="scr"><div class="safe" id="safe"></div><canvas id="pv" width="1920" height="1080" hidden></canvas></div>
+        <div class="pedge" id="pedge" hidden></div><div class="scr" id="scr"><svg class="thirds" id="safe" viewBox="0 0 1920 1080" preserveAspectRatio="none" aria-hidden="true"><path d="M640 0V1080M1280 0V1080M0 360H1920M0 720H1920"/><path class="cross" d="M920 540H1000M960 500V580"/></svg><canvas id="pv" width="1920" height="1080" hidden></canvas></div>
       </div>
       <canvas id="ov" aria-hidden="true"></canvas>
-      <div class="selbar" id="selBar" hidden><span id="selCount">0本</span><button class="btn danger" id="selDel" type="button" title="選択した線を削除 (Delete)">削除</button><button class="btn" id="selNone" type="button" title="選択を解除 (Esc)">解除</button></div>
+      <div class="selbar cambar editbar" id="selBar" role="toolbar" aria-label="投げ縄" hidden><span id="selCount">0本</span><button class="btn" id="selCopy" type="button" title="選択した線をコピー (Ctrl+C)">コピー</button><button class="btn" id="selPaste" type="button" title="コピーした線をこのパネルの同じ位置に貼り付け (Ctrl+V)">ペースト</button><button class="btn" id="selFlip" type="button" title="選択した線を左右反転">反転</button><button class="btn danger" id="selDel" type="button" title="選択した線を削除 (Delete)">削除</button><button class="btn" id="selNone" type="button" title="選択を解除 (Esc)">解除</button></div>
+      <div class="selbar cambar editbar" id="bgBar" role="toolbar" aria-label="下絵" hidden><span id="bgInfo">下絵</span><button class="btn" id="bgLoad" type="button" title="画像ファイルを下絵として読み込む">読み込み</button><button class="btn" id="bgPaste" type="button" title="クリップボードの画像を下絵にする">クリップボード</button><button class="btn danger" id="bgDel" type="button" title="このパネルの下絵を削除">削除</button></div>
       <div class="selbar clipbar" id="clipBar" hidden><span id="clipName">音声</span><label class="size">音量<input id="clipGain" type="range" min="0" max="200" value="100"></label><output id="clipGainOut">100%</output><button class="btn" id="clipSplit" type="button" title="再生ヘッドの位置でこの音声を2つに分ける">分割</button><button class="btn danger" id="clipDel" type="button" title="この音声クリップを削除 (Delete)">削除</button><button class="btn" id="clipNone" type="button">閉じる</button></div>
       <div class="selbar cambar" id="camBar" hidden><span id="camInfo" title="枠をドラッグで移動・角で拡大縮小・上の丸いつまみで回転(Shiftで15°ごと)。動かした時点にキーが打たれます。枠の外をドラッグすると紙が動きます">0+0</span><button class="btn" id="camKey" type="button" title="今の枠をこの時点のキーにする(止めにも使う)">◆ キー</button><button class="btn" id="camDelKey" type="button" title="この時点のキーを削除 (Delete)">キー削除</button><label class="chk" title="動き始めと終わりをゆっくりにする"><input type="checkbox" id="camEase">フェアリング</label><input type="text" id="camLabel" placeholder="表記(自動)" title="PDFに書く表記。空欄なら動きから自動(PAN・T.U・T.B・ROLL)" maxlength="20" autocomplete="off"><button class="btn danger" id="camClear" type="button" title="このカットのカメラワークを消す">消す</button></div>
       <div class="selbar cambar editbar" id="panelBar" role="toolbar" aria-label="パネル" hidden><span id="panelInfo">パネル 1-1</span><button class="btn" id="nBefore" type="button" title="選んでいるパネルの前に白紙のパネルを追加">＋ 前に追加</button><button class="btn" id="nAfter" type="button" title="選んでいるパネルの後に白紙のパネルを追加">＋ 後に追加</button><button class="btn" id="nDup" type="button" title="選んでいるパネルを複製して後に追加">複製</button><button class="btn" id="nLeft" type="button" title="カットの中で前へ移動">← 前へ移動</button><button class="btn" id="nRight" type="button" title="カットの中で後へ移動">後へ移動 →</button><button class="btn danger" id="nDel" type="button" title="選んでいるパネルを削除">削除</button></div>
       <div class="selbar cambar editbar" id="cutBar" role="toolbar" aria-label="カット" hidden><span id="cutInfo">CUT 1</span><button class="btn" id="cScene" type="button" aria-pressed="false" title="このカットからを新しいシーンにする(最初のカットは常にシーンの始まり)">シーンの始まり</button><button class="btn" id="cBefore" type="button" title="このカットの前に新しいカットを追加">＋ 前に追加</button><button class="btn" id="cAfter" type="button" title="このカットの後に新しいカットを追加">＋ 後に追加</button><button class="btn" id="cLeft" type="button">← 前へ移動</button><button class="btn" id="cRight" type="button">後へ移動 →</button><button class="btn" id="cSplit" type="button" title="選んでいるパネルから後ろを新しいカットにする">ここで分割</button><button class="btn" id="cMerge" type="button" title="このカットのパネルを前のカットの後ろにつなげる">前のカットと結合</button><button class="btn danger" id="cDel" type="button">カットを削除</button></div>
       <div class="selbar cambar editbar" id="audioBar" role="toolbar" aria-label="音声" hidden><span id="recInfo">録音ボタンで録音を始めます</span><button class="btn" id="aFile" type="button" title="音声ファイルを再生位置に読み込む">ファイル読み込み</button><button class="btn icon rec" id="aRec" type="button" title="録音を開始" aria-label="録音"><svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="5"/></svg></button><button class="btn icon" id="aPlay" type="button" title="録音した音声を確認" aria-label="再生" disabled><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.8v10.4a.6.6 0 00.9.5l8.2-5.2a.6.6 0 000-1L4.9 2.3a.6.6 0 00-.9.5z"/></svg></button><button class="btn primary" id="aSave" type="button" title="録音した音声を再生位置に置く" disabled>保存</button></div>
       <div class="stage-hint" id="stageHint">ホイールで移動 · Ctrl+ホイールで拡大 · Alt+ドラッグか中ボタンで紙を動かす</div>
-      <div class="cut-tag" id="cutTag" aria-live="polite">1-1 (3+0)</div>
+      <div class="cut-tag" id="cutTag" aria-live="polite"><span class="tag-sc" id="tagScene"></span><span id="tagCut">1-1 (3+0)</span></div>
       <div class="play-tag" id="playTag" hidden>PLAY</div>
     </div>
-    <div class="tl">
+    <div class="tl" id="tl">
       <div class="transport">
         <button class="btn icon" id="pHome" type="button" title="先頭へ (Home)" aria-label="先頭へ"><svg viewBox="0 0 16 16" fill="currentColor"><rect x="2.5" y="3" width="2" height="10" rx=".5"/><path d="M13.5 3.6v8.8a.6.6 0 01-.9.5L6 8.5a.6.6 0 010-1l6.6-4.4a.6.6 0 01.9.5z"/></svg></button>
         <button class="btn" id="pPlay" type="button" title="再生 / 停止 (Space)"><svg viewBox="0 0 16 16" fill="currentColor" id="playIco"><path d="M4 2.8v10.4a.6.6 0 00.9.5l8.2-5.2a.6.6 0 000-1L4.9 2.3a.6.6 0 00-.9.5z"/></svg><span id="playLab">再生</span></button>
@@ -292,6 +314,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
         <button class="btn" id="pAudio" type="button" aria-expanded="false" aria-controls="audioBar" title="音声の録音・読み込み">＋ 音声</button>
         <button class="btn" id="pAddPanel" type="button" aria-expanded="false" aria-controls="panelBar" title="パネルの追加・移動・削除">＋ パネル</button>
         <button class="btn" id="pAdd" type="button" aria-expanded="false" aria-controls="cutBar" title="カットの追加・移動・分割・削除">＋ カット</button>
+        <button class="btn icon" id="pCompact" type="button" aria-pressed="false" title="タイムラインを小さくする" aria-label="タイムラインを小さくする"><svg viewBox="0 0 16 16" fill="currentColor" id="compactIco"><path d="M3 5h10l-5 7z"/></svg></button>
       </div>
       <div class="tl-scroll" id="tlScroll">
         <div class="tl-inner" id="tlInner">
@@ -331,7 +354,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.11.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.12.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -350,7 +373,7 @@ const TOOLRANGE = { pen: [1, 40], fill: [4, 300], eraser: [4, 300] };
 
 /* ---------- state ----------
    project.cuts: [{id, panels:[{id, frames, action, dialogue}]}]   a cut holds one or more panels (drawings); its length is the sum of its panels
-   art (per panel id): {line:[stroke], fill:[stroke], bg: Blob|null}
+   art (per panel id): {line:[stroke], fill:[stroke], bg: Blob|null, bgT: placement of bg|null}
    stroke: {c:'#rrggbb', p: Float32Array [x, y, radius, ...]} in frame pixels (1920x1080; may extend beyond)
    Strokes and arrays are never mutated after creation, so states can be shared by undo and duplicated panels. */
 let project = null;
@@ -359,7 +382,7 @@ const dirtyArt = new Set();
 const thumbs = new Map();   // panelId -> {st, url}
 let selPid = null, playhead = 0, pps = 64, playing = false, unsavedFile = false;
 const SNAP = 6;              // timeline drags snap panel lengths to 6-frame steps (Japanese storyboard convention)
-const emptyArt = () => ({ line: [], fill: [], bg: null });
+const emptyArt = () => ({ line: [], fill: [], bg: null, bgT: null });
 const blankPanel = (frames = 72) => ({ id: uid(), frames, action: '', dialogue: '' });
 const blankCut = () => ({ id: uid(), panels: [blankPanel()] });
 const blankAudio = () => ({ tracks: [{ mute: false, clips: [] }, { mute: false, clips: [] }], assets: [] });
@@ -510,7 +533,7 @@ async function persist(){
     for (const id of ids){
       const st = art.get(id);
       if (!st || !hasPanel(id)){ await DB.del('vectors', id); await DB.del('images', id); continue; }
-      await DB.put('vectors', id, { line: plainLayer(st.line), fill: plainLayer(st.fill) });
+      await DB.put('vectors', id, { line: plainLayer(st.line), fill: plainLayer(st.fill), bgT: st.bg && st.bgT ? { ...st.bgT } : null });
       if (st.bg) await DB.put('images', id, st.bg); else await DB.del('images', id);
     }
     const ref = referencedAssets();
@@ -758,11 +781,27 @@ const bgBmp = new WeakMap(), bgUrl = new WeakMap();
 async function bgBitmap(blob){ if (!blob) return null; let b = bgBmp.get(blob); if (!b){ b = await createImageBitmap(blob); bgBmp.set(blob, b); } return b; }
 async function ensureBgAll(){ for (const p of allPanels()){ const st = art.get(p.id); if (st && st.bg) try { await bgBitmap(st.bg); } catch {} } }
 function urlFor(blob){ let u = bgUrl.get(blob); if (!u){ u = URL.createObjectURL(blob); bgUrl.set(blob, u); } return u; }
+/* Placement of a panel's 下絵: art.bgT = {x, y, w, h, r, f} = centre and size in frame px, rotation (degrees, clockwise),
+   f = mirrored left-right. Without bgT (files before 0.12.0) the image fills the screen (0,0)-(W,H). */
+const LEGACY_BG = Object.freeze({ x: W / 2, y: H / 2, w: W, h: H, r: 0, f: false });
+const bgTOf = st => (st && st.bgT) || LEGACY_BG;
+const bgBox = t => ({ cx: t.x, cy: t.y, w: t.w, h: t.h, a: t.r * Math.PI / 180 });
+function drawBg(ctx, st){
+  if (!st.bg) return; const b = bgBmp.get(st.bg); if (!b) return; const t = bgTOf(st);
+  ctx.save(); ctx.translate(t.x, t.y); if (t.r) ctx.rotate(t.r * Math.PI / 180); if (t.f) ctx.scale(-1, 1); ctx.drawImage(b, -t.w / 2, -t.h / 2, t.w, t.h); ctx.restore();
+}
+const bgExt = blob => blob && blob.type === 'image/jpeg' ? 'jpg' : 'png';
+function normUnder(o){
+  if (!o || ![o.x, o.y, o.w, o.h].every(v => typeof v === 'number' && Number.isFinite(v)) || o.w <= 0 || o.h <= 0) return null;
+  const r = typeof o.r === 'number' && Number.isFinite(o.r) ? o.r : 0;
+  return { x: clamp(o.x, -8 * W, 9 * W), y: clamp(o.y, -8 * H, 9 * H), w: clamp(o.w, 4, 40 * W), h: clamp(o.h, 4, 40 * H), r: Math.round(r * 100) / 100, f: !!(o.flip || o.f) };
+}
+const roundUnder = t => ({ x: q20(t.x), y: q20(t.y), w: q20(t.w), h: q20(t.h), r: Math.round(t.r * 100) / 100, flip: !!t.f });
 
 // Draw a cut's art into ctx, with the frame's (0,0)-(W,H) mapped to the current transform scaled by `scale`.
 function renderArtTo(ctx, st, scale){
   ctx.save(); ctx.scale(scale, scale);
-  if (st.bg){ const b = bgBmp.get(st.bg); if (b) ctx.drawImage(b, 0, 0, W, H); }
+  drawBg(ctx, st);
   for (const s of st.fill) drawStrokeTo(ctx, s);
   for (const s of st.line) drawStrokeTo(ctx, s);
   ctx.restore();
@@ -816,7 +855,7 @@ function editArea(p){
   return { x: x0, y: y0, w: Math.ceil(x1) - x0, h: Math.ceil(y1) - y0 };
 }
 const Ed = {
-  id: null, hist: [], fut: [], sel: null, tool: 'pen', penOnly: false,
+  id: null, hist: [], fut: [], sel: null, tool: 'pen',
   st(){ return artOf(this.id); },
   load(id){
     if (act) cancelAct();
@@ -832,7 +871,7 @@ const Ed = {
     const prev = this.st(); art.set(this.id, ns);
     dirtyArt.add(this.id); changed(); scheduleThumb(this.id);
     if (!opt.noRender) renderLayers();
-    if (prev.bg !== ns.bg) updateBg();
+    if (prev.bg !== ns.bg || prev.bgT !== ns.bgT) updateBg();
     renderUndo(); renderSelUI(); drawOverlay();
   },
   undo(){ if (act || !this.hist.length) return; this.sel = null; this.fut.push(this.st()); this.setSt(this.hist.pop()); },
@@ -840,7 +879,13 @@ const Ed = {
 };
 function renderUndo(){ const cam = Ed.tool === 'camera'; $('#tUndo').disabled = !(cam ? camHist : Ed.hist).length; $('#tRedo').disabled = !(cam ? camFut : Ed.fut).length; }
 function undoAny(redo){ if (Ed.tool === 'camera'){ if (!act) camUndo(redo); } else if (redo) Ed.redo(); else Ed.undo(); }
-function updateBg(){ const st = Ed.st(); if (st.bg){ bgImg.src = urlFor(st.bg); bgImg.hidden = false; } else { bgImg.hidden = true; bgImg.removeAttribute('src'); } }
+function updateBg(){ const st = Ed.st(); if (st.bg){ const u = urlFor(st.bg); if (bgImg.getAttribute('src') !== u) bgImg.src = u; bgImg.hidden = false; placeBgImg(); } else { bgImg.hidden = true; bgImg.removeAttribute('src'); } renderBgUI(); }
+// Position the editor's 下絵 <img> inside the paper element (live while it is being moved).
+function placeBgImg(){
+  const st = Ed.id ? Ed.st() : null; if (!st || !st.bg) return;
+  const t = act && act.type === 'bgx' ? act.t1 : bgTOf(st), pct = (v, d) => v / d * 100 + '%';
+  Object.assign(bgImg.style, { left: pct(t.x - t.w / 2 - PG.x, PG.w), top: pct(t.y - t.h / 2 - PG.y, PG.h), width: pct(t.w, PG.w), height: pct(t.h, PG.h), transform: (t.r ? `rotate(${t.r}deg)` : '') + (t.f ? ' scaleX(-1)' : '') });
+}
 
 function setCanvasRes(cv){ const w = Math.round(PG.w * resK), h = Math.round(PG.h * resK); if (cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; } }
 function layerCtx(cv){ const c = cv.getContext('2d'); c.setTransform(resK, 0, 0, resK, -PG.x * resK, -PG.y * resK); c.globalCompositeOperation = 'source-over'; return c; }
@@ -859,29 +904,35 @@ function renderLayers(){ renderInto(cvFill, cvLine, Ed.st()); }
 function refreshPaper(keepView){ const pg = editArea(project && curPanel()); if (sameRect(pg, PG)){ PG = pg; return false; } PG = pg; layoutPaper(); resK = Math.min(resK, maxRes()); if (!keepView) fitView(); return true; }
 
 /* ---------- view: zoom / pan of the paper ---------- */
-const view = { s: 1, tx: 0, ty: 0, bx: 0, by: 0, fw: 0, fh: 0 };
+/* The view: the paper is scaled by s and moved by (tx, ty) in "view space" (stage px before rotation), then the whole view
+   is turned by rot (radians) around the stage centre (cw/2, ch/2). Pointer positions are turned back into view space at the
+   input (stageXY), so hit tests and the overlay work in view space; the overlay canvas applies the same rotation when painting. */
+const view = { s: 1, tx: 0, ty: 0, bx: 0, by: 0, fw: 0, fh: 0, rot: 0, cw: 0, ch: 0 };
 const dpr = () => window.devicePixelRatio || 1;
 function layoutPaper(){
   const r = stage.getBoundingClientRect(); const m = r.width < 500 ? 10 : 22;
   const fw = Math.max(50, Math.min(r.width - 2 * m, (r.height - 2 * m) * 16 / 9)); const fh = fw * 9 / 16;
-  Object.assign(view, { fw, fh, bx: (r.width - fw) / 2, by: (r.height - fh) / 2 });
+  Object.assign(view, { fw, fh, bx: (r.width - fw) / 2, by: (r.height - fh) / 2, cw: r.width, ch: r.height });
   // the paper element covers the whole drawable area; the screen (0,0)-(W,H) sits inside it
   paper.style.width = fw * PG.w / W + 'px'; paper.style.height = fh * PG.h / H + 'px';
   const pct = (v, d) => v / d * 100 + '%', scr = $('#scr');
   Object.assign(scr.style, { left: pct(-PG.x, PG.w), top: pct(-PG.y, PG.h), width: pct(W, PG.w), height: pct(H, PG.h) });
-  Object.assign(bgImg.style, { left: pct(-PG.x, PG.w), top: pct(-PG.y, PG.h), width: pct(W, PG.w), height: pct(H, PG.h) });
+  placeBgImg();
   scr.classList.toggle('is-big', !sameRect(PG, SCREEN));
   const rp = project ? paperOf(curPanel()) : SCREEN, pe = $('#pedge'); pe.hidden = sameRect(rp, PG) || sameRect(rp, SCREEN);
   Object.assign(pe.style, { left: pct(rp.x - PG.x, PG.w), top: pct(rp.y - PG.y, PG.h), width: pct(rp.w, PG.w), height: pct(rp.h, PG.h) });
   ov.width = Math.max(1, Math.round(r.width * dpr())); ov.height = Math.max(1, Math.round(r.height * dpr()));
   applyView();
 }
-function applyView(){ const k = view.fw / W * view.s; paper.style.transform = `translate(${view.bx + view.tx + PG.x * k}px,${view.by + view.ty + PG.y * k}px) scale(${view.s})`; placeCutTag(); drawOverlay(); scheduleRes(); }
-// Keep the "cut-panel (length)" tag at the screen frame's top-left, but always inside the stage.
-function placeCutTag(){
-  const t = $('#cutTag'), r = stage.getBoundingClientRect();
-  const x = clamp(view.bx + view.tx + 8, 8, Math.max(8, r.width - t.offsetWidth - 8)), y = clamp(view.by + view.ty + 8, 8, Math.max(8, r.height - t.offsetHeight - 8));
-  t.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
+function applyView(){
+  const k = view.fw / W * view.s, cx = view.cw / 2, cy = view.ch / 2;
+  const rot = view.rot ? `translate(${cx}px,${cy}px) rotate(${view.rot}rad) translate(${-cx}px,${-cy}px) ` : '';
+  paper.style.transform = `${rot}translate(${view.bx + view.tx + PG.x * k}px,${view.by + view.ty + PG.y * k}px) scale(${view.s})`; drawOverlay(); scheduleRes();
+}
+// Move the view by a drag of (dx, dy) screen px (turned into view space when the view is rotated).
+function panBy(dx, dy, tx0 = view.tx, ty0 = view.ty){
+  const c = Math.cos(-view.rot), s = Math.sin(-view.rot);
+  view.tx = tx0 + c * dx - s * dy; view.ty = ty0 + s * dx + c * dy; applyView();
 }
 const ZMIN = .1;
 function zoomAt(px, py, ns){ ns = clamp(ns, ZMIN, 8); const X = (px - (view.bx + view.tx)) / view.s, Y = (py - (view.by + view.ty)) / view.s; view.tx = px - view.bx - X * ns; view.ty = py - view.by - Y * ns; view.s = ns; applyView(); }
@@ -895,7 +946,7 @@ function fitView(){
     F = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; room = .8;
   }
   const s = Math.min(1, (r.width - 2 * m) / (F.w * k), (r.height - 2 * m) / (F.h * k)) * room;
-  view.s = s; view.tx = r.width / 2 - view.bx - s * (F.x + F.w / 2) * k; view.ty = r.height / 2 - view.by - s * (F.y + F.h / 2) * k;
+  view.rot = 0; view.s = s; view.tx = r.width / 2 - view.bx - s * (F.x + F.w / 2) * k; view.ty = r.height / 2 - view.by - s * (F.y + F.h / 2) * k;
   if (sameRect(PG, SCREEN)){ view.s = 1; view.tx = 0; view.ty = 0; }
   applyView();
 }
@@ -907,9 +958,15 @@ function scheduleRes(){
 }
 new ResizeObserver(layoutPaper).observe(stage);
 // ox, oy: where the frame's (0,0) is on the stage; sc: stage px per frame px
-function paperMap(){ const pr = cvLine.getBoundingClientRect(), sr = stage.getBoundingClientRect(), sc = pr.width / PG.w; return { ox: pr.left - sr.left - PG.x * sc, oy: pr.top - sr.top - PG.y * sc, sc }; }
-function toFrame(cx, cy){ const r = cvLine.getBoundingClientRect(); return [PG.x + (cx - r.left) * PG.w / r.width, PG.y + (cy - r.top) * PG.h / r.height]; }
-function stageXY(x, y){ const r = stage.getBoundingClientRect(); return [x - r.left, y - r.top]; }
+// ox, oy, sc are in view space (see `view`)
+function paperMap(){ return { ox: view.bx + view.tx, oy: view.by + view.ty, sc: view.fw / W * view.s }; }
+function toFrame(cx, cy){ const [x, y] = stageXY(cx, cy), m = paperMap(); return [(x - m.ox) / m.sc, (y - m.oy) / m.sc]; }
+// client px -> view space (stage px with the view's rotation taken back)
+function stageXY(x, y){
+  const r = stage.getBoundingClientRect(); x -= r.left; y -= r.top; if (!view.rot) return [x, y];
+  const cx = view.cw / 2, cy = view.ch / 2, c = Math.cos(-view.rot), s = Math.sin(-view.rot), dx = x - cx, dy = y - cy;
+  return [cx + c * dx - s * dy, cy + s * dx + c * dy];
+}
 
 /* ---------- selection box ---------- */
 function selBoxFrom(strokes){
@@ -928,8 +985,10 @@ function rotHandle(b, m){
   return { ax: sx, ay: sy, x: sx + si * 30, y: sy - co * 30 };
 }
 const curBox = () => (act && (act.type === 'xform' || act.type === 'selpinch')) ? act.box1 : Ed.sel && Ed.sel.box;
-function hitSel(sx, sy, touch){
-  const b = Ed.sel && Ed.sel.box; if (!b) return null;
+function hitSel(sx, sy, touch){ return hitBox(Ed.sel && Ed.sel.box, sx, sy, touch); }
+// Handles of a box {cx, cy, w, h, a} (selection or 下絵): rotation knob, corners (scale), inside (move).
+function hitBox(b, sx, sy, touch){
+  if (!b) return null;
   const m = paperMap(), rad = touch ? 26 : 13;
   const rh = rotHandle(b, m); if (Math.hypot(sx - rh.x, sy - rh.y) <= rad) return { kind: 'rot' };
   const cs = boxCorners(b);
@@ -939,14 +998,58 @@ function hitSel(sx, sy, touch){
   if (Math.abs(lx) <= b.w / 2 + pad && Math.abs(ly) <= b.h / 2 + pad) return { kind: 'move' };
   return null;
 }
+// The lasso bar is shown while the lasso tool is active (ペースト works without a selection).
 function renderSelUI(){
   const n = Ed.sel ? Ed.sel.set.size : 0;
-  $('#selBar').hidden = !n; $('#selCount').textContent = `${n}本を選択中`;
+  $('#selBar').hidden = Ed.tool !== 'lasso'; $('#selCount').textContent = n ? `${n}本を選択中` : '囲んで選択';
+  for (const id of ['selCopy', 'selFlip', 'selDel', 'selNone']) $('#' + id).disabled = !n;
+  $('#selPaste').disabled = !strokeClip;
+  renderHint();
 }
 function clearSel(){ if (!Ed.sel) return; Ed.sel = null; renderSelUI(); drawOverlay(); }
 function deleteSel(){
   if (!Ed.sel || act) return; const set = Ed.sel.set, st = Ed.st();
   Ed.sel = null; Ed.apply({ ...st, line: st.line.filter(s => !set.has(s)), fill: st.fill.filter(s => !set.has(s)) });
+}
+/* Copy / paste of strokes inside the app (across panels and cuts). Pasting puts the strokes at the same position and selects them. */
+let strokeClip = null;
+function copySel(){
+  if (!Ed.sel || act) return; const set = Ed.sel.set, st = Ed.st();
+  strokeClip = { line: st.line.filter(s => set.has(s)), fill: st.fill.filter(s => set.has(s)) };
+  renderSelUI(); toast(`${set.size}本をコピーしました。別のパネルでもペーストできます`);
+}
+function pasteStrokes(){
+  if (!strokeClip || !Ed.id) return; if (act) cancelAct();
+  const fam = new Map(), clone = s => { const o = { c: s.c, p: new Float32Array(s.p) }; if (s.g){ if (!fam.has(s.g)) fam.set(s.g, Math.random().toString(36).slice(2, 9)); o.g = fam.get(s.g); } return o; };
+  const line = strokeClip.line.map(clone), fill = strokeClip.fill.map(clone), st = Ed.st();
+  if (Ed.tool !== 'lasso') setTool('lasso');
+  Ed.sel = null; Ed.apply({ ...st, line: st.line.concat(line), fill: st.fill.concat(fill) });
+  const all = [...fill, ...line]; Ed.sel = { set: new Set(all), box: selBoxFrom(all) }; renderSelUI(); drawOverlay();
+}
+// Mirror a stroke across the line through (cx, cy) perpendicular to the unit vector (ux, uy).
+function mirrorStroke(s, cx, cy, ux, uy){
+  const p = s.p, q = new Float32Array(p.length);
+  for (let i = 0; i < p.length; i += 3){ const d = 2 * ((p[i] - cx) * ux + (p[i + 1] - cy) * uy); q[i] = p[i] - d * ux; q[i + 1] = p[i + 1] - d * uy; q[i + 2] = p[i + 2]; }
+  return s.g ? { c: s.c, p: q, g: s.g } : { c: s.c, p: q };
+}
+function flipSel(){
+  if (!Ed.sel || act) return; const b = Ed.sel.box, ux = Math.cos(b.a), uy = Math.sin(b.a), st = Ed.st(), out = [];
+  const map = arr => arr.map(s => { if (!Ed.sel.set.has(s)) return s; const t = mirrorStroke(s, b.cx, b.cy, ux, uy); out.push(t); return t; });
+  const ns = { ...st, fill: map(st.fill), line: map(st.line) };
+  Ed.sel = null; Ed.apply(ns); Ed.sel = { set: new Set(out), box: b }; renderSelUI(); drawOverlay();
+}
+/* 反転: the panel's drawing (and its 下絵) is mirrored left-right around the camera frame's centre (along the frame's own axis
+   when it is rotated). The data itself is flipped, so it can be corrected while flipped; pressing again flips it back. */
+function flipPanel(){
+  if (!Ed.id || act) return;
+  const cc = camCtx(), cam = cc ? cc.cam : CAM0, a = cam.r * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), st = Ed.st();
+  if (!st.line.length && !st.fill.length && !st.bg) return;
+  const ns = { ...st, line: st.line.map(s => mirrorStroke(s, cam.x, cam.y, ux, uy)), fill: st.fill.map(s => mirrorStroke(s, cam.x, cam.y, ux, uy)) };
+  if (st.bg){
+    const t = bgTOf(st), d = 2 * ((t.x - cam.x) * ux + (t.y - cam.y) * uy);
+    ns.bgT = { ...t, x: t.x - d * ux, y: t.y - d * uy, r: (((2 * cam.r - t.r) % 360) + 540) % 360 - 180, f: !t.f };
+  }
+  Ed.sel = null; Ed.apply(ns);
 }
 
 /* ---------- overlay: lasso, selection, brush cursor ---------- */
@@ -955,6 +1058,7 @@ function drawOverlay(){ if (ovRaf) return; ovRaf = requestAnimationFrame(() => {
 function paintOverlay(){
   const c = ov.getContext('2d'), k = dpr();
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, ov.width, ov.height); c.setTransform(k, 0, 0, k, 0, 0);
+  if (view.rot){ c.translate(view.cw / 2, view.ch / 2); c.rotate(view.rot); c.translate(-view.cw / 2, -view.ch / 2); }
   const m = paperMap(), S = (x, y) => [m.ox + x * m.sc, m.oy + y * m.sc];
   const blue = '#2a76b8';
   if (act && act.type === 'lasso' && act.pts.length > 1){
@@ -966,20 +1070,25 @@ function paintOverlay(){
     const strokes = (act && act.prev) ? act.prev : [...Ed.sel.set];
     c.strokeStyle = 'rgba(42,118,184,.85)'; c.lineWidth = 1.2; c.lineJoin = 'round';
     for (const s of strokes){ const p = s.p; c.beginPath(); for (let i = 0; i < p.length; i += 3){ const [a, b] = S(p[i], p[i + 1]); i ? c.lineTo(a, b) : c.moveTo(a, b); } if (p.length === 3){ const [a, b] = S(p[0], p[1]); c.arc(a, b, 1.5, 0, 7); } c.stroke(); }
-    const cs = boxCorners(box).map(([x, y]) => S(x, y));
-    c.beginPath(); cs.forEach(([a, b], i) => i ? c.lineTo(a, b) : c.moveTo(a, b)); c.closePath();
-    c.setLineDash([6, 4]); c.lineWidth = 1.3; c.strokeStyle = blue; c.stroke(); c.setLineDash([]);
-    const rh = rotHandle(box, m);
-    c.beginPath(); c.moveTo(rh.ax, rh.ay); c.lineTo(rh.x, rh.y); c.stroke();
-    c.fillStyle = '#fff'; c.lineWidth = 1.6;
-    c.beginPath(); c.arc(rh.x, rh.y, 7, 0, 7); c.fill(); c.stroke();
-    for (const [a, b] of cs){ c.beginPath(); c.rect(a - 6, b - 6, 12, 12); c.fill(); c.stroke(); }
+    boxHandles(c, S, m, box, blue);
   }
+  if (bgEditing()) boxHandles(c, S, m, bgBox(act && act.type === 'bgx' ? act.t1 : bgTOf(Ed.st())), '#3d9a50');
   paintCamera(c, S, m);
   if (hover && !act && (Ed.tool === 'pen' || Ed.tool === 'fill' || Ed.tool === 'eraser')){
     const r = toolCfg[Ed.tool].size / 2 * m.sc; const [a, b] = S(hover[0], hover[1]);
     if (r > 2){ c.beginPath(); c.arc(a, b, r, 0, 7); c.lineWidth = 1; c.strokeStyle = 'rgba(255,255,255,.9)'; c.stroke(); c.beginPath(); c.arc(a, b, r, 0, 7); c.setLineDash([3, 3]); c.strokeStyle = 'rgba(20,24,30,.8)'; c.stroke(); c.setLineDash([]); }
   }
+}
+
+function boxHandles(c, S, m, box, color){
+  const cs = boxCorners(box).map(([x, y]) => S(x, y));
+  c.beginPath(); cs.forEach(([a, b], i) => i ? c.lineTo(a, b) : c.moveTo(a, b)); c.closePath();
+  c.setLineDash([6, 4]); c.lineWidth = 1.3; c.strokeStyle = color; c.stroke(); c.setLineDash([]);
+  const rh = rotHandle(box, m);
+  c.beginPath(); c.moveTo(rh.ax, rh.ay); c.lineTo(rh.x, rh.y); c.stroke();
+  c.fillStyle = '#fff'; c.lineWidth = 1.6;
+  c.beginPath(); c.arc(rh.x, rh.y, 7, 0, 7); c.fill(); c.stroke();
+  for (const [a, b] of cs){ c.beginPath(); c.rect(a - 6, b - 6, 12, 12); c.fill(); c.stroke(); }
 }
 
 /* ---------- camera mode ---------- */
@@ -1015,6 +1124,11 @@ function paintCamera(c, S, m){
   if (!on){ c.setLineDash([6, 4]); c.lineWidth = 1.2; c.strokeStyle = 'rgba(214,69,61,.7)'; c.stroke(); c.setLineDash([]); return; }
   c.lineWidth = 2; c.strokeStyle = CAMRED; c.stroke();
   if (cc.key >= 0 && !(act && act.type === 'cam')) letter(cc.cam, cc.key, 14, CAMRED);
+  if (act && act.type === 'cam' && (act.mode === 'moveX' || act.mode === 'moveY')){
+    const r = act.c0.r * Math.PI / 180, ux = act.mode === 'moveX' ? Math.cos(r) : -Math.sin(r), uy = act.mode === 'moveX' ? Math.sin(r) : Math.cos(r), L = 1e4;
+    const [gx, gy] = S(act.c0.x, act.c0.y); c.save(); c.setLineDash([3, 5]); c.lineWidth = 1; c.strokeStyle = 'rgba(214,69,61,.7)';
+    c.beginPath(); c.moveTo(gx - ux * L, gy - uy * L); c.lineTo(gx + ux * L, gy + uy * L); c.stroke(); c.restore();
+  }
   const [cx, cy] = S(cc.cam.x, cc.cam.y); c.lineWidth = 1.2; c.beginPath(); c.moveTo(cx - 7, cy); c.lineTo(cx + 7, cy); c.moveTo(cx, cy - 7); c.lineTo(cx, cy + 7); c.stroke();
   const h = camHandles(cc.cam, m);
   c.lineWidth = 1.5; c.beginPath(); c.moveTo(h.ra[0], h.ra[1]); c.lineTo(h.rot[0], h.rot[1]); c.stroke();
@@ -1026,12 +1140,22 @@ function hitCam(sx, sy, touch){
   const m = paperMap(), h = camHandles(cc.cam, m), rad = touch ? 26 : 13;
   if (Math.hypot(sx - h.rot[0], sy - h.rot[1]) <= rad) return 'rot';
   if (h.corners.some(([a, b]) => Math.hypot(sx - a, sy - b) <= rad)) return 'scale';
-  if (insideCam(cc.cam, (sx - m.ox) / m.sc, (sy - m.oy) / m.sc, (touch ? 14 : 4) / m.sc)) return 'move';
-  return null;
+  // grabbing the left/right edge moves the frame only sideways, the top/bottom edge only up and down
+  const cam = cc.cam, a = -cam.r * Math.PI / 180, dx = (sx - m.ox) / m.sc - cam.x, dy = (sy - m.oy) / m.sc - cam.y;
+  const lx = Math.abs(Math.cos(a) * dx - Math.sin(a) * dy), ly = Math.abs(Math.sin(a) * dx + Math.cos(a) * dy);
+  const hw = W * cam.s / 2, hh = H * cam.s / 2, pad = (touch ? 14 : 4) / m.sc, tol = (touch ? 18 : 9) / m.sc;
+  if (lx > hw + pad || ly > hh + pad) return null;
+  const ex = Math.abs(lx - hw) <= tol, ey = Math.abs(ly - hh) <= tol;
+  return ex && !ey ? 'moveX' : ey && !ex ? 'moveY' : 'move';
 }
+const CAM_CURSOR = { rot: 'grab', scale: 'nwse-resize', moveX: 'ew-resize', moveY: 'ns-resize', move: 'move' };
 function camTo(P, shift){
   const a = act, c0 = a.c0;
   if (a.mode === 'move') a.c1 = { ...c0, x: c0.x + P[0] - a.P0[0], y: c0.y + P[1] - a.P0[1] };
+  else if (a.mode === 'moveX' || a.mode === 'moveY'){
+    const r = c0.r * Math.PI / 180, ux = a.mode === 'moveX' ? Math.cos(r) : -Math.sin(r), uy = a.mode === 'moveX' ? Math.sin(r) : Math.cos(r);
+    const d = (P[0] - a.P0[0]) * ux + (P[1] - a.P0[1]) * uy; a.c1 = { ...c0, x: c0.x + d * ux, y: c0.y + d * uy };
+  }
   else if (a.mode === 'scale'){ const d0 = Math.hypot(a.P0[0] - c0.x, a.P0[1] - c0.y) || 1, d = Math.hypot(P[0] - c0.x, P[1] - c0.y); a.c1 = { ...c0, s: clamp(c0.s * d / d0, .05, 8) }; }
   else {
     let d = (Math.atan2(P[1] - c0.y, P[0] - c0.x) - Math.atan2(a.P0[1] - c0.y, a.P0[0] - c0.x)) * 180 / Math.PI; d = ((d + 180) % 360 + 360) % 360 - 180;
@@ -1070,10 +1194,12 @@ function commitCam(a){
   setKeyAt(cut, a.f, a.c1);
   if (showOut && refreshPaper(true)) renderLayers();
 }
+// the hint at the stage's bottom-left gives way to the bars shown there
+function renderHint(){ $('#stageHint').hidden = playing || Ed.tool === 'camera' || Ed.tool === 'lasso' || !!editBar; }
 function renderCamUI(){
   const on = Ed.tool === 'camera';
   $('#camBar').hidden = !on; stage.classList.toggle('is-camera', on);
-  $('#stageHint').hidden = on;
+  renderHint();
   if (!on || !project) return;
   const cc = camCtx(); if (!cc) return;
   const K = camKeys(cc.cut), cam = cc.cut.camera;
@@ -1108,6 +1234,7 @@ function cancelAct(){
   if (!act) return; const t = act.type; act = null;
   if (t === 'draw') clearCv(cvLive);
   if (t === 'erase' || t === 'xform' || t === 'selpinch') renderLayers();
+  if (t === 'bgx') placeBgImg();
   freeBase(); drawOverlay();
 }
 let baseF = null, baseL = null;
@@ -1145,57 +1272,98 @@ function commitXform(){
   Ed.apply(ns);
   Ed.sel = { set: new Set(prev), box: b1 }; renderSelUI(); drawOverlay();
 }
-function xformTo(P, shift){
-  const b0 = act.box0;
-  if (act.mode === 'move') act.box1 = { ...b0, cx: b0.cx + P[0] - act.P0[0], cy: b0.cy + P[1] - act.P0[1] };
-  else if (act.mode === 'rot'){
-    let a = b0.a + Math.atan2(P[1] - b0.cy, P[0] - b0.cx) - Math.atan2(act.P0[1] - b0.cy, act.P0[0] - b0.cx);
+// Drag a box handle: move, rotate around the centre (Shift: 15° steps) or scale from the opposite corner (aspect kept).
+function boxTo(b0, mode, P0, P, corner, shift){
+  if (mode === 'move') return { ...b0, cx: b0.cx + P[0] - P0[0], cy: b0.cy + P[1] - P0[1] };
+  if (mode === 'rot'){
+    let a = b0.a + Math.atan2(P[1] - b0.cy, P[0] - b0.cx) - Math.atan2(P0[1] - b0.cy, P0[0] - b0.cx);
     if (shift){ const st = Math.PI / 12; a = Math.round(a / st) * st; }
-    act.box1 = { ...b0, a };
-  } else if (act.mode === 'scale'){
-    const cs = boxCorners(b0), C = cs[act.corner], O = cs[(act.corner + 2) % 4];
-    const vx = C[0] - O[0], vy = C[1] - O[1];
-    const f = Math.max(.02, ((P[0] - O[0]) * vx + (P[1] - O[1]) * vy) / (vx * vx + vy * vy));
-    act.box1 = { cx: O[0] + (b0.cx - O[0]) * f, cy: O[1] + (b0.cy - O[1]) * f, w: b0.w * f, h: b0.h * f, a: b0.a };
+    return { ...b0, a };
   }
-  previewXform();
+  const cs = boxCorners(b0), C = cs[corner], O = cs[(corner + 2) % 4];
+  const vx = C[0] - O[0], vy = C[1] - O[1];
+  const f = Math.max(.02, ((P[0] - O[0]) * vx + (P[1] - O[1]) * vy) / (vx * vx + vy * vy));
+  return { cx: O[0] + (b0.cx - O[0]) * f, cy: O[1] + (b0.cy - O[1]) * f, w: b0.w * f, h: b0.h * f, a: b0.a };
 }
+function xformTo(P, shift){ act.box1 = boxTo(act.box0, act.mode, act.P0, P, act.corner, shift); previewXform(); }
+// 下絵 being moved / scaled / rotated (while the 下絵 bar is open)
+function bgTo(P, shift){
+  const b = boxTo(bgBox(act.t0), act.mode, act.P0, P, act.corner, shift);
+  act.t1 = { x: b.cx, y: b.cy, w: b.w, h: b.h, r: b.a * 180 / Math.PI, f: act.t0.f }; placeBgImg(); drawOverlay();
+}
+function commitBg(a){
+  const st = Ed.st(), t0 = a.t0, t1 = a.t1;
+  if (!st.bg || (Math.abs(t0.x - t1.x) < .01 && Math.abs(t0.y - t1.y) < .01 && Math.abs(t0.w - t1.w) < .01 && Math.abs(t0.r - t1.r) < 1e-4)){ placeBgImg(); drawOverlay(); return; }
+  Ed.apply({ ...st, bgT: { ...t1, r: Math.round(t1.r * 100) / 100 } });
+}
+const bgEditing = () => editBar === 'bg' && !!Ed.id && !!Ed.st().bg;
+const rawXY = (x, y) => { const r = stage.getBoundingClientRect(); return [x - r.left, y - r.top]; };
+const touchesNow = () => [...ptrs.values()].filter(p => p.type === 'touch').length;
 function twoTouches(){ return [...ptrs.entries()].filter(([, p]) => p.type === 'touch').slice(0, 2); }
 function startPinch(){
   const ts = twoTouches(); const [a, b] = ts.map(([, p]) => stageXY(p.x, p.y)); const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   if (Ed.tool === 'lasso' && Ed.sel){
-    const sr = stage.getBoundingClientRect(); const h = hitSel(mid[0], mid[1], true);
+    const h = hitSel(mid[0], mid[1], true);
     if (h){ const A = toFrame(ts[0][1].x, ts[0][1].y), B = toFrame(ts[1][1].x, ts[1][1].y); startXform('pinch', { ids: ts.map(([id]) => id), A0: A, B0: B }); return; }
   }
-  act = { type: 'pinch', ids: ts.map(([id]) => id), d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m0: mid, s0: view.s, tx0: view.tx, ty0: view.ty };
+  const [ra, rb] = ts.map(([, p]) => rawXY(p.x, p.y));
+  act = { type: 'pinch', ids: ts.map(([id]) => id), d0: Math.hypot(ra[0] - rb[0], ra[1] - rb[1]) || 1, a0: Math.atan2(rb[1] - ra[1], rb[0] - ra[0]),
+    m0: mid, s0: view.s, tx0: view.tx, ty0: view.ty, r0: view.rot };
+}
+/* Finger taps on the stage (experimental): a quick tap with two fingers undoes, with three switches pen <-> eraser.
+   A tap is all fingers down and up again within 350 ms without moving; any pinch it caused is taken back. */
+let tapG = null, lastDrawTool = 'pen';
+function tapStart(e){
+  if (!tapG || touchesNow() === 1) tapG = { t0: performance.now(), n: 0, moved: false, starts: new Map(), v: { s: view.s, tx: view.tx, ty: view.ty, rot: view.rot } };
+  tapG.n = Math.max(tapG.n, touchesNow()); tapG.starts.set(e.pointerId, [e.clientX, e.clientY]);
+}
+function tapMove(e){ const p0 = tapG && tapG.starts.get(e.pointerId); if (p0 && Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) > 12) tapG.moved = true; }
+function tapEnd(e){
+  if (!tapG) return;
+  if (e.type === 'pointercancel'){ tapG = null; return; }   // a system gesture took the touches over
+  if (touchesNow() > 0) return;
+  const g = tapG; tapG = null;
+  if (g.moved || g.n < 2 || performance.now() - g.t0 > 350) return;
+  Object.assign(view, g.v); applyView();
+  if (g.n === 2) undoAny(false);
+  else if (g.n === 3) setTool(Ed.tool === 'eraser' ? lastDrawTool : 'eraser');
 }
 stage.addEventListener('pointerdown', e => {
   if (e.target.closest('.selbar')) return;
   if (playing) stopPlay();
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
   try { stage.setPointerCapture(e.pointerId); } catch {}
-  const touchCount = [...ptrs.values()].filter(p => p.type === 'touch').length;
-  if (e.pointerType === 'touch' && touchCount >= 2){ cancelAct(); startPinch(); return; }
+  const touch = e.pointerType === 'touch';
+  if (touch) tapStart(e);
+  if (touch && touchesNow() >= 2){ cancelAct(); startPinch(); return; }
   if (act) return;
   hover = null;
-  const pan = e.button === 1 || (e.pointerType === 'mouse' && altDown) || (e.pointerType === 'touch' && Ed.penOnly);
-  if (pan){ e.preventDefault(); act = { type: 'pan', pid: e.pointerId, x0: e.clientX, y0: e.clientY, tx0: view.tx, ty0: view.ty }; return; }
+  const pan = () => { e.preventDefault(); act = { type: 'pan', pid: e.pointerId, x0: e.clientX, y0: e.clientY, tx0: view.tx, ty0: view.ty }; };
+  if (e.button === 1 || (e.pointerType === 'mouse' && altDown)){ pan(); return; }
   if (e.pointerType === 'mouse' && e.button !== 0) return;
-  if (!Ed.id) return;
-  e.preventDefault();
-  const P = toFrame(e.clientX, e.clientY), isPen = e.pointerType === 'pen';
+  if (!Ed.id){ if (touch) pan(); return; }
+  const P = toFrame(e.clientX, e.clientY), isPen = e.pointerType === 'pen', [sx, sy] = stageXY(e.clientX, e.clientY);
+  // fingers never draw: they move the view, or work the handles of the camera frame, the selection or the 下絵
+  if (bgEditing()){
+    const t = bgTOf(Ed.st()), h = hitBox(bgBox(t), sx, sy, touch);
+    if (!h){ pan(); return; }
+    e.preventDefault(); act = { type: 'bgx', pid: e.pointerId, mode: h.kind, corner: h.i, P0: P, t0: t, t1: t }; drawOverlay(); return;
+  }
   if (Ed.tool === 'camera'){
-    const [sx, sy] = stageXY(e.clientX, e.clientY), mode = hitCam(sx, sy, e.pointerType === 'touch');
+    const mode = hitCam(sx, sy, touch);
     // outside the frame: move the paper instead
-    if (!mode){ act = { type: 'pan', pid: e.pointerId, x0: e.clientX, y0: e.clientY, tx0: view.tx, ty0: view.ty }; return; }
+    if (!mode){ pan(); return; }
+    e.preventDefault();
     const cc = camCtx(); act = { type: 'cam', pid: e.pointerId, mode, P0: P, c0: pickCam(cc.cam), c1: pickCam(cc.cam), f: cc.f, cutId: cc.cut.id };
     drawOverlay(); return;
   }
+  if (Ed.tool === 'lasso' && Ed.sel){
+    const h = hitSel(sx, sy, touch);
+    if (h){ e.preventDefault(); startXform(h.kind, { pid: e.pointerId, P0: P, corner: h.i }); return; }
+  }
+  if (touch){ pan(); return; }
+  e.preventDefault();
   if (Ed.tool === 'lasso'){
-    if (Ed.sel){
-      const [sx, sy] = stageXY(e.clientX, e.clientY); const h = hitSel(sx, sy, e.pointerType === 'touch');
-      if (h){ startXform(h.kind, { pid: e.pointerId, P0: P, corner: h.i }); return; }
-    }
     Ed.sel = null; renderSelUI();
     act = { type: 'lasso', pid: e.pointerId, pts: [P], sx: e.clientX, sy: e.clientY }; drawOverlay(); return;
   }
@@ -1217,18 +1385,30 @@ stage.addEventListener('pointerdown', e => {
 });
 stage.addEventListener('pointermove', e => {
   const pp = ptrs.get(e.pointerId); if (pp){ pp.x = e.clientX; pp.y = e.clientY; }
+  if (e.pointerType === 'touch') tapMove(e);
   if (!act){
-    if (e.pointerType === 'mouse' && !e.buttons){ hover = toFrame(e.clientX, e.clientY); drawOverlay(); }
+    if (e.pointerType === 'mouse' && !e.buttons){
+      hover = toFrame(e.clientX, e.clientY); drawOverlay();
+      const [sx, sy] = stageXY(e.clientX, e.clientY);
+      const h = bgEditing() ? hitBox(bgBox(bgTOf(Ed.st())), sx, sy, false) : null;
+      stage.style.cursor = bgEditing() ? (h ? (h.kind === 'move' ? 'move' : h.kind === 'rot' ? 'grab' : 'nwse-resize') : 'default')
+        : Ed.tool === 'camera' ? (CAM_CURSOR[hitCam(sx, sy, false)] || '') : '';
+    }
     return;
   }
-  if (act.type === 'pan'){ if (act.pid === e.pointerId){ view.tx = act.tx0 + e.clientX - act.x0; view.ty = act.ty0 + e.clientY - act.y0; applyView(); } return; }
+  if (act.type === 'pan'){ if (act.pid === e.pointerId) panBy(e.clientX - act.x0, e.clientY - act.y0, act.tx0, act.ty0); return; }
   if (act.type === 'pinch'){
     if (!act.ids.includes(e.pointerId)) return;
     const pa = ptrs.get(act.ids[0]), pb = ptrs.get(act.ids[1]); if (!pa || !pb) return;
-    const a = stageXY(pa.x, pa.y), b = stageXY(pb.x, pb.y); const d = Math.hypot(a[0] - b[0], a[1] - b[1]); const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const a = rawXY(pa.x, pa.y), b = rawXY(pb.x, pb.y), d = Math.hypot(a[0] - b[0], a[1] - b[1]);
     const ns = clamp(act.s0 * d / act.d0, ZMIN, 8);
+    // two fingers also turn the view (snapping back to level within 3°)
+    let rot = act.r0 + Math.atan2(b[1] - a[1], b[0] - a[0]) - act.a0; rot = Math.atan2(Math.sin(rot), Math.cos(rot)); if (Math.abs(rot) < 3 * Math.PI / 180) rot = 0;
     const X = (act.m0[0] - (view.bx + act.tx0)) / act.s0, Y = (act.m0[1] - (view.by + act.ty0)) / act.s0;
-    view.s = ns; view.tx = m[0] - view.bx - X * ns; view.ty = m[1] - view.by - Y * ns; applyView(); return;
+    // the midpoint in view space for the new rotation
+    const cx = view.cw / 2, cy = view.ch / 2, mx = (a[0] + b[0]) / 2 - cx, my = (a[1] + b[1]) / 2 - cy, co = Math.cos(-rot), si = Math.sin(-rot);
+    const vx = cx + co * mx - si * my, vy = cy + si * mx + co * my;
+    view.s = ns; view.rot = rot; view.tx = vx - view.bx - X * ns; view.ty = vy - view.by - Y * ns; applyView(); return;
   }
   if (act.type === 'selpinch'){
     if (!act.ids.includes(e.pointerId)) return;
@@ -1243,6 +1423,7 @@ stage.addEventListener('pointermove', e => {
   }
   if (act.pid !== e.pointerId) return;
   if (act.type === 'xform'){ xformTo(toFrame(e.clientX, e.clientY), e.shiftKey); return; }
+  if (act.type === 'bgx'){ bgTo(toFrame(e.clientX, e.clientY), e.shiftKey); return; }
   if (act.type === 'cam'){ camTo(toFrame(e.clientX, e.clientY), e.shiftKey); return; }
   if (act.type === 'lasso'){
     const P = toFrame(e.clientX, e.clientY), L = act.pts[act.pts.length - 1];
@@ -1274,22 +1455,24 @@ function scheduleLive(){
   if (liveRaf) return;
   liveRaf = requestAnimationFrame(() => { liveRaf = 0; if (!act || act.type !== 'draw') return; clearCv(cvLive); drawStrokeTo(layerCtx(cvLive), { c: act.color, p: act.p }); });
 }
-function endPtr(e){
-  ptrs.delete(e.pointerId);
+// the tap check runs after the gesture has ended, so its undo is not blocked by the pinch
+function endPtr(e){ ptrs.delete(e.pointerId); endAct(e); if (e.pointerType === 'touch') tapEnd(e); }
+function endAct(e){
   if (!act) return;
   if (act.type === 'pinch' || act.type === 'selpinch'){
     if (!act.ids.includes(e.pointerId)) return;
     if (act.type === 'selpinch'){ if (e.type === 'pointerup') commitXform(); else cancelAct(); }
     else act = null;
-    if ([...ptrs.values()].some(p => p.type === 'touch')) act = { type: 'idle', pid: -1 };
+    if (touchesNow()) act = { type: 'idle', pid: -1 };
     return;
   }
-  if (act.type === 'idle'){ if (![...ptrs.values()].some(p => p.type === 'touch')) act = null; return; }
+  if (act.type === 'idle'){ if (!touchesNow()) act = null; return; }
   if (act.pid !== e.pointerId) return;
   if (e.type === 'pointercancel' && act.type !== 'pan'){ cancelAct(); return; }
   const a = act;
   if (a.type === 'pan'){ act = null; return; }
   if (a.type === 'xform'){ commitXform(); return; }
+  if (a.type === 'bgx'){ act = null; commitBg(a); return; }
   if (a.type === 'cam'){ act = null; commitCam(a); return; }
   if (a.type === 'lasso'){
     act = null;
@@ -1320,8 +1503,10 @@ stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse'){ ho
 stage.addEventListener('wheel', e => {
   e.preventDefault(); const [x, y] = stageXY(e.clientX, e.clientY);
   if (e.ctrlKey || e.metaKey) zoomAt(x, y, view.s * Math.exp(-e.deltaY * 0.01));
-  else { view.tx -= e.deltaX; view.ty -= e.deltaY; applyView(); }
+  else panBy(-e.deltaX, -e.deltaY);
 }, { passive: false });
+// keep Safari from zooming the whole page with a pinch (the stage handles pinches itself)
+for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
 stage.addEventListener('contextmenu', e => e.preventDefault());
 
 function segsCross(ax, ay, bx, by, cx, cy, dx, dy){
@@ -1431,7 +1616,7 @@ async function ensureFonts(text){
 
 /* ---------- playback ---------- */
 const pv = $('#pv'), pvCtx = pv.getContext('2d');
-let playT0 = 0, playF0 = 0, lastDrawn = -1;
+let playT0 = 0, playF0 = 0, lastDrawn = -1, playView = null;
 let actx = null, aSources = [], aT0 = 0, aClock = false;
 function audioCtx(){
   if (!actx){ const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { actx = new C({ latencyHint: 'interactive' }); } catch { actx = new C(); } }
@@ -1462,6 +1647,9 @@ async function play(){
   const total = totalFrames(); if (playhead >= total - 1) playhead = 0;
   await ensureBgAll(); await ensureFonts(allText());
   playing = true; pv.hidden = false; $('#playTag').hidden = false; playF0 = playhead; lastDrawn = -1;
+  // show the screen in the middle at its usual size while playing; the view comes back when playback stops
+  playView = { s: view.s, tx: view.tx, ty: view.ty, rot: view.rot }; view.s = 1; view.tx = 0; view.ty = 0; view.rot = 0; applyView();
+  $('#cutTag').hidden = true; renderHint();
   aClock = !!ctx; if (aClock) aT0 = startAudio(playhead); else playT0 = performance.now();
   renderTransport(); requestAnimationFrame(tick);
 }
@@ -1477,6 +1665,8 @@ function tick(now){
 function stopPlay(){
   if (!playing) return; playing = false; stopAudio(); pv.hidden = true; $('#playTag').hidden = true;
   const e = at(playhead); if (e.p.id !== selPid) selectPanel(e.p.id, false);
+  if (playView){ Object.assign(view, playView); playView = null; applyView(); }
+  $('#cutTag').hidden = false; renderHint();
   renderTransport();
 }
 
@@ -1921,7 +2111,7 @@ $('#clipNone').onclick = () => selectClip(null);
 /* ---------- cut sheet ---------- */
 function renderDetail(){
   const L = loc(selPid); if (!L) return; const { c, ci, p, pi } = L;
-  $('#cutTag').textContent = `${ci + 1}-${pi + 1} (${fmtSK(p.frames)})`;
+  $('#tagCut').textContent = `${ci + 1}-${pi + 1} (${fmtSK(p.frames)})`;
   for (const [el, key] of [[$('#inAction'), 'action'], [$('#inDialogue'), 'dialogue']]) if (document.activeElement !== el || el.dataset.id !== p.id){ el.value = p[key]; el.dataset.id = p.id; }
   $('#nLeft').disabled = pi === 0; $('#nRight').disabled = pi === c.panels.length - 1;
   $('#cLeft').disabled = ci === 0; $('#cRight').disabled = ci === project.cuts.length - 1;
@@ -1948,6 +2138,8 @@ function renderScenes(){
     tr.classList.toggle('is-cur', i === cur);
   });
   $('#scnCuts').textContent = `${project.cuts.length}カット`; $('#scnDur').textContent = fmtSecK(totalFrames());
+  // the scene name above the cut-panel tag on the stage
+  $('#tagScene').textContent = cur >= 0 ? sceneLabel(list[cur], cur) : '';
 }
 $('#scnBody').addEventListener('input', e => {
   const c = e.target.dataset.cut && project.cuts.find(x => x.id === e.target.dataset.cut); if (!c) return;
@@ -2054,17 +2246,21 @@ $('#cScene').onclick = toggleScene;
 let editBar = null;
 function setEditBar(which){
   editBar = which;
-  $('#panelBar').hidden = which !== 'panel'; $('#cutBar').hidden = which !== 'cut'; $('#audioBar').hidden = which !== 'audio';
+  if (act && act.type === 'bgx') cancelAct();
+  $('#panelBar').hidden = which !== 'panel'; $('#cutBar').hidden = which !== 'cut'; $('#audioBar').hidden = which !== 'audio'; $('#bgBar').hidden = which !== 'bg';
+  $('#tImg').setAttribute('aria-expanded', which === 'bg');
   $('#pAddPanel').setAttribute('aria-expanded', which === 'panel'); $('#pAdd').setAttribute('aria-expanded', which === 'cut'); $('#pAudio').setAttribute('aria-expanded', which === 'audio');
   stage.classList.toggle('edit-open', !!which);
   if (which !== 'audio'){ if (recording()) stopRec(true); stopTake(); }
-  if (which === 'audio') renderRec(); else if (which) renderDetail();
+  if (which === 'audio') renderRec(); else if (which === 'bg') renderBgUI(); else if (which) renderDetail();
+  renderHint(); drawOverlay();
 }
 $('#pAddPanel').onclick = () => setEditBar(editBar === 'panel' ? null : 'panel');
 $('#pAdd').onclick = () => setEditBar(editBar === 'cut' ? null : 'cut');
 document.addEventListener('pointerdown', e => {
   // the audio bar stays open (the playhead may be moved before saving a take); it closes with its button, Esc or 保存
-  if (editBar && editBar !== 'audio' && !e.target.closest('#panelBar, #cutBar, #pAddPanel, #pAdd')) setEditBar(null);
+  // so does the 下絵 bar (the 下絵 is moved on the stage while it is open)
+  if (editBar && editBar !== 'audio' && editBar !== 'bg' && !e.target.closest('#panelBar, #cutBar, #pAddPanel, #pAdd')) setEditBar(null);
 }, true);
 
 /* ---------- tools ---------- */
@@ -2085,7 +2281,9 @@ function renderTools(){
 function setTool(t){
   if (act) cancelAct();
   if (t !== 'lasso') clearSel();
-  Ed.tool = t; renderTools(); renderCamUI(); renderUndo(); drawOverlay();
+  if (t === 'pen' || t === 'fill') lastDrawTool = t;
+  if (editBar === 'bg') setEditBar(null);
+  Ed.tool = t; renderTools(); renderCamUI(); renderSelUI(); renderUndo(); drawOverlay();
 }
 for (const b of document.querySelectorAll('.seg [data-tool]')) b.onclick = () => setTool(b.dataset.tool);
 $('#swatches').addEventListener('click', e => {
@@ -2100,7 +2298,37 @@ $('#tRedo').onclick = () => undoAny(true);
 $('#selDel').onclick = deleteSel;
 $('#selNone').onclick = clearSel;
 $('#tClear').onclick = () => { if (!Ed.id || act) return; const st = Ed.st(); if (!st.line.length && !st.fill.length && !st.bg) return; Ed.sel = null; Ed.apply(emptyArt()); };
-$('#tPenOnly').onchange = e => { Ed.penOnly = e.target.checked; };
+$('#tFlip').onclick = flipPanel;
+$('#selCopy').onclick = copySel;
+$('#selPaste').onclick = pasteStrokes;
+$('#selFlip').onclick = flipSel;
+// 3-1: the sheet on the right can be hidden for a bigger drawing area (remembered on this device)
+function setSheet(show){
+  $('.main').classList.toggle('no-sheet', !show); try { localStorage.setItem('konte.sheet', show ? '1' : '0'); } catch {}
+  const b = $('#tSheet'); b.setAttribute('aria-expanded', show); b.title = show ? '右の欄を隠す' : '右の欄を出す'; b.setAttribute('aria-label', b.title);
+  $('#sheetIco').innerHTML = show ? '<path d="M5 3l7 5-7 5z"/>' : '<path d="M11 3L4 8l7 5z"/>';
+}
+$('#tSheet').onclick = () => setSheet($('.main').classList.contains('no-sheet'));
+try { if (localStorage.getItem('konte.sheet') === '0') setSheet(false); } catch {}
+/* 3-2: compact timeline: cut numbers, lengths and panel borders only, audio as thin bars. Nothing can be edited there;
+   pressing or dragging anywhere on it moves the playhead. */
+let tlCompact = false;
+function setCompact(on){
+  tlCompact = on; $('#tl').classList.toggle('is-compact', on); try { localStorage.setItem('konte.tlCompact', on ? '1' : '0'); } catch {}
+  const b = $('#pCompact'); b.setAttribute('aria-pressed', on); b.title = on ? 'タイムラインを元の大きさに戻す' : 'タイムラインを小さくする'; b.setAttribute('aria-label', b.title);
+  $('#compactIco').innerHTML = on ? '<path d="M3 11h10L8 4z"/>' : '<path d="M3 5h10l-5 7z"/>';
+  if (on && selClip) selectClip(null);
+}
+$('#pCompact').onclick = () => setCompact(!tlCompact);
+try { if (localStorage.getItem('konte.tlCompact') === '1') setCompact(true); } catch {}
+let tlScrub = null;
+tlInner.addEventListener('pointerdown', e => {
+  if (!tlCompact || e.target.closest('#ruler')) return;
+  e.preventDefault(); e.stopPropagation(); tlScrub = e.pointerId; try { tlInner.setPointerCapture(e.pointerId); } catch {}
+  setPlayheadFromX(e.clientX);
+}, true);
+tlInner.addEventListener('pointermove', e => { if (tlScrub === e.pointerId){ e.stopPropagation(); setPlayheadFromX(e.clientX); } }, true);
+for (const t of ['pointerup', 'pointercancel']) tlInner.addEventListener(t, e => { if (tlScrub === e.pointerId){ e.stopPropagation(); tlScrub = null; } }, true);
 $('#tSafe').onchange = e => { $('#safe').hidden = !e.target.checked; };
 $('#tOut').checked = showOut;
 $('#tOut').onchange = e => {
@@ -2110,7 +2338,6 @@ $('#tOut').onchange = e => {
   drawOverlay();
 };
 $('#tFit').onclick = fitView;
-$('#tImg').onclick = () => $('#fileImg').click();
 $('#tPaper').onclick = async () => {
   if (act) cancelAct();
   const L = loc(selPid); if (!L) return; const pg = paperOf(L.p);
@@ -2126,17 +2353,52 @@ $('#tPaper').onclick = async () => {
   for (const p of (all ? L.c.panels : [L.p])){ if (np) p.paper = np; else delete p.paper; }
   changed(); if (!refreshPaper()) fitView(); renderLayers(); drawOverlay();
 };
-$('#fileImg').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f || !Ed.id) return;
+/* ---------- 下絵 (one image per panel, under the drawing) ----------
+   The 下絵 button opens a bar (読み込み / クリップボード / 削除). While it is open the 下絵 can be moved, scaled (corners) and
+   rotated (knob) on the stage. The image is kept as loaded (PNG or JPEG, at most 3840 px on its longer side). */
+const BG_MAX = 3840;
+function renderBgUI(){
+  const has = !!(Ed.id && Ed.st().bg);
+  $('#bgLoad').disabled = has; $('#bgPaste').disabled = has; $('#bgDel').disabled = !has;
+  $('#bgInfo').textContent = has ? 'ドラッグで移動・角で拡大縮小・丸で回転' : '下絵なし';
+}
+async function setBgImage(blob){
+  if (!Ed.id || Ed.st().bg) return;
   try {
-    const bmp = await createImageBitmap(f); const k = Math.min(W / bmp.width, H / bmp.height);
-    const w = bmp.width * k, h = bmp.height * k; const cv = Object.assign(document.createElement('canvas'), { width: W, height: H });
-    cv.getContext('2d').drawImage(bmp, (W - w) / 2, (H - h) / 2, w, h);
-    const blob = await canvasBlob(cv); await bgBitmap(blob);
-    Ed.apply({ ...Ed.st(), bg: blob });
-    toast('下絵を読み込みました。線と塗りはその上に描けます。');
+    const bmp = await createImageBitmap(blob); const iw = bmp.width, ih = bmp.height; let out = blob;
+    if (!/^image\/(png|jpeg)$/.test(blob.type) || Math.max(iw, ih) > BG_MAX){
+      const k = Math.min(1, BG_MAX / Math.max(iw, ih)), cv = Object.assign(document.createElement('canvas'), { width: Math.round(iw * k), height: Math.round(ih * k) });
+      cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+      out = blob.type === 'image/jpeg' ? await canvasBlob(cv, 'image/jpeg', .92) : await canvasBlob(cv);
+    }
+    await bgBitmap(out);
+    const k = Math.min(W / iw, H / ih);
+    Ed.apply({ ...Ed.st(), bg: out, bgT: { x: W / 2, y: H / 2, w: iw * k, h: ih * k, r: 0, f: false } });
+    if (editBar !== 'bg') setEditBar('bg'); else renderBgUI();
+    toast('下絵を読み込みました。ドラッグで移動、角で拡大縮小、丸いつまみで回転できます。');
   } catch { toast('この画像は読み込めませんでした。PNGかJPEGを選んでください。'); }
-};
+}
+async function pasteBgImage(){
+  if (!navigator.clipboard || !navigator.clipboard.read){ toast('このブラウザではボタンから貼り付けられません。Ctrl+V(⌘V)で貼り付けてください。', { ms: 5000 }); return; }
+  try {
+    for (const item of await navigator.clipboard.read()){
+      const type = item.types.find(t => t.startsWith('image/'));
+      if (type){ await setBgImage(await item.getType(type)); return; }
+    }
+    toast('クリップボードに画像がありません。');
+  } catch { toast('クリップボードを読めませんでした。ブラウザの許可を確認するか、Ctrl+V(⌘V)で貼り付けてください。', { ms: 5000 }); }
+}
+$('#tImg').onclick = () => setEditBar(editBar === 'bg' ? null : 'bg');
+$('#bgLoad').onclick = () => $('#fileImg').click();
+$('#bgPaste').onclick = pasteBgImage;
+$('#bgDel').onclick = () => { if (act) cancelAct(); const st = Ed.st(); if (!st.bg) return; Ed.apply({ ...st, bg: null, bgT: null }); toast('下絵を削除しました(Ctrl+Zで戻せます)'); };
+$('#fileImg').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) setBgImage(f); };
+// Ctrl+V / ⌘V with an image while the 下絵 bar is open
+document.addEventListener('paste', e => {
+  if (editBar !== 'bg' || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const it = [...(e.clipboardData ? e.clipboardData.items : [])].find(i => i.kind === 'file' && i.type.startsWith('image/'));
+  if (it){ e.preventDefault(); const f = it.getAsFile(); if (f) setBgImage(f); }
+});
 $('#pPlay').onclick = play;
 $('#pHome').onclick = () => { if (playing) stopPlay(); selectPanel(project.cuts[0].panels[0].id, true); tlScroll.scrollLeft = 0; };
 $('#zoom').addEventListener('input', e => { const center = (tlScroll.scrollLeft + tlScroll.clientWidth / 2 - PADL) / pps; pps = +e.target.value; layoutTimeline(); tlScroll.scrollLeft = center * pps + PADL - tlScroll.clientWidth / 2; });
@@ -2151,6 +2413,8 @@ document.addEventListener('keydown', e => {
   if (typing || $('#dlg').open) return;
   if (mod && e.key.toLowerCase() === 'z'){ e.preventDefault(); undoAny(e.shiftKey); return; }
   if (mod && e.key.toLowerCase() === 'y'){ e.preventDefault(); undoAny(true); return; }
+  if (mod && e.key.toLowerCase() === 'c' && Ed.sel){ e.preventDefault(); copySel(); return; }
+  if (mod && e.key.toLowerCase() === 'v' && strokeClip && editBar !== 'bg'){ e.preventDefault(); pasteStrokes(); return; }
   if (mod) return;
   const k = e.key.toLowerCase();
   if (e.key === ' '){ e.preventDefault(); if (!e.repeat) play(); }
@@ -2276,11 +2540,13 @@ async function saveProject(){
   if (act) cancelAct();
   const enc = new TextEncoder();
   project.audio.assets = assetMeta();
-  const files = [{ name: 'project.json', data: enc.encode(JSON.stringify({ ...project, version: 4, sample: undefined }, null, 2)) }];
+  // a panel's 下絵 placement goes into project.json as `under` (the image itself into images/)
+  const cuts = project.cuts.map(c => ({ ...c, panels: c.panels.map(p => { const st = artOf(p.id); return st.bg ? { ...p, under: roundUnder(bgTOf(st)) } : p; }) }));
+  const files = [{ name: 'project.json', data: enc.encode(JSON.stringify({ ...project, cuts, version: 4, sample: undefined }, null, 2)) }];
   for (const p of allPanels()){
     const st = artOf(p.id);
     if (st.line.length || st.fill.length){ const data = enc.encode(vecJSON(st)); files.push({ name: `vectors/${p.id}.json`, data, comp: await deflateRaw(data) }); }
-    if (st.bg) files.push({ name: `images/${p.id}.png`, data: new Uint8Array(await st.bg.arrayBuffer()) });
+    if (st.bg) files.push({ name: `images/${p.id}.${bgExt(st.bg)}`, data: new Uint8Array(await st.bg.arrayBuffer()) });
   }
   for (const m of project.audio.assets){ const a = assets.get(m.id); if (a) files.push({ name: `audio/${a.id}.${a.ext}`, data: new Uint8Array(await a.blob.arrayBuffer()) }); }
   const ok = await offerFile(`${baseName()}.zip`, zipBuild(files));
@@ -2292,7 +2558,7 @@ function normalize(p){
   const out = blankProject(); out.title = String(p.title || '');
   if (p.overlay) for (const k of Object.keys(out.overlay)) if (k in p.overlay) out.overlay[k] = !!p.overlay[k];
   const seen = new Set(); const okId = id => typeof id === 'string' && /^[\w-]{1,64}$/.test(id) && !seen.has(id);
-  const panel = q => { const id = okId(q.id) ? q.id : uid(); seen.add(id); const o = { id, frames: Math.max(1, Math.round(+q.frames) || 72), action: String(q.action || ''), dialogue: String(q.dialogue || '') }; const pg = normPaper(q.paper); if (pg) o.paper = pg; return o; };
+  const panel = q => { const id = okId(q.id) ? q.id : uid(); seen.add(id); const o = { id, frames: Math.max(1, Math.round(+q.frames) || 72), action: String(q.action || ''), dialogue: String(q.dialogue || '') }; const pg = normPaper(q.paper); if (pg) o.paper = pg; const un = normUnder(q.under); if (un) o.under = un; return o; };
   out.cuts = p.cuts.map(c => {
     const ps = Array.isArray(c.panels) && c.panels.length ? c.panels.map(panel) : [panel(c)];
     const o = { id: Array.isArray(c.panels) && okId(c.id) ? c.id : uid(), panels: ps };
@@ -2342,9 +2608,10 @@ async function openProjectFile(file){
     const p = normalize(JSON.parse(dec.decode(entries.get(pj))));
     const states = new Map();
     for (const q of p.cuts.flatMap(c => c.panels)){
-      const v = entries.get(`${prefix}vectors/${q.id}.json`), img = entries.get(`${prefix}images/${q.id}.png`);
-      const st = v ? { ...vecParse(JSON.parse(dec.decode(v))), bg: null } : emptyArt();
-      if (img) st.bg = new Blob([img], { type: 'image/png' });
+      const v = entries.get(`${prefix}vectors/${q.id}.json`), png = entries.get(`${prefix}images/${q.id}.png`), jpg = !png && entries.get(`${prefix}images/${q.id}.jpg`);
+      const st = v ? { ...vecParse(JSON.parse(dec.decode(v))), bg: null, bgT: null } : emptyArt();
+      if (png || jpg){ st.bg = new Blob([png || jpg], { type: png ? 'image/png' : 'image/jpeg' }); st.bgT = q.under || null; }
+      delete q.under;
       states.set(q.id, st);
     }
     const auds = new Map();
@@ -2915,7 +3182,7 @@ function buildSample(){
       for (const c of p.cuts.flatMap(cc => cc.panels)){
         const st = emptyArt();
         if (vKeys.has(c.id)){ const v = await DB.get('vectors', c.id); if (v){ const fromDb = s => { const o = { c: s.c, p: s.p instanceof Float32Array ? s.p : Float32Array.from(s.p) }; if (s.g) o.g = s.g; return o; }; st.line = (v.line || []).map(fromDb); st.fill = (v.fill || []).map(fromDb); } }
-        if (iKeys.has(c.id)){ const b = await DB.get('images', c.id); if (b) st.bg = b; }
+        if (iKeys.has(c.id)){ const b = await DB.get('images', c.id); if (b){ st.bg = b; if (vKeys.has(c.id)){ const v = await DB.get('vectors', c.id); st.bgT = v && normUnder(v.bgT); } } }
         art.set(c.id, st);
       }
       const live = new Set(p.cuts.flatMap(c => c.panels.map(q => q.id)));
