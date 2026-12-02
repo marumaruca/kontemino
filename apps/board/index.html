@@ -435,7 +435,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
     </div>
   </div>
 </div>
-<input type="file" id="fileTpl" accept=".json,application/json" hidden>
+<input type="file" id="fileTpl" accept=".zip,.json,application/zip,application/json" hidden>
 <input type="file" id="fileTplBg" accept="image/*" hidden>
 <dialog id="dlg"></dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
@@ -3351,7 +3351,28 @@ async function tplLoadImg(T){
   if (!T || !T.bg || tplImgs.has(T.bg)) return;
   try { tplImgs.set(T.bg, await createImageBitmap(await (await fetch(T.bg)).blob())); } catch (e) { console.error(e); }
 }
-const tplFileName = T => `${(T.name || 'テンプレート').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')}.kontemino-template.json`;
+const tplFileName = T => `${(T.name || 'テンプレート').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')}.kontemino-template.zip`;
+// Template file: one zip with template.json and the sheet image (sheet.jpg / sheet.png) next to it.
+// Older template files were the bare JSON with the image inlined as a data URL; both are read.
+async function tplZip(T){
+  const enc = new TextEncoder(), files = [], m = T.bg && T.bg.match(/^data:image\/(png|jpeg);base64,(.*)$/);
+  const name = m ? `sheet.${m[1] === 'png' ? 'png' : 'jpg'}` : null;
+  files.push({ name: 'template.json', data: enc.encode(JSON.stringify({ ...T, bg: name }, null, 1)) });
+  if (m) files.push({ name, data: Uint8Array.from(atob(m[2]), ch => ch.charCodeAt(0)) });
+  return zipBuild(files);
+}
+async function tplRead(file){
+  const buf = await file.arrayBuffer(), u = new Uint8Array(buf);
+  if (!(u[0] === 0x50 && u[1] === 0x4b)) return normTpl(JSON.parse(new TextDecoder().decode(u)));
+  const z = await unzip(buf), key = [...z.keys()].find(k => /(^|\/)template\.json$/.test(k));
+  if (!key) throw new Error('no template.json');
+  const o = JSON.parse(new TextDecoder().decode(z.get(key))), dir = key.slice(0, key.length - 'template.json'.length);
+  if (typeof o.bg === 'string' && /^[\w.-]{1,64}\.(jpe?g|png)$/i.test(o.bg) && z.has(dir + o.bg)){
+    const data = z.get(dir + o.bg), png = data[0] === 0x89 && data[1] === 0x50;
+    o.bg = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(new Blob([data], { type: png ? 'image/png' : 'image/jpeg' })); });
+  } else o.bg = null;
+  return normTpl(o);
+}
 
 // PDF出力: no template (the built-in sheet) / a saved template / a template file / make a new template
 let pdfBusy = false;
@@ -3395,7 +3416,7 @@ function pdfMenu(){
 $('#bPdf').onclick = pdfMenu;
 $('#fileTpl').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
-  let T; try { T = normTpl(JSON.parse(await f.text())); } catch { toast('kontemino のテンプレートファイルではありません'); return; }
+  let T; try { T = await tplRead(f); } catch { toast('kontemino のテンプレートファイルではありません'); return; }
   tplKeep(T); runPdf(T);
 };
 
@@ -3473,7 +3494,7 @@ $('#tplCancel').onclick = teClose;
 async function teSave(){
   const T = TE.T; T.name = $('#tplName').value.trim().slice(0, 40) || 'テンプレート';
   const out = { ...T }; const kept = tplKeep(out);
-  const ok = await offerFile(tplFileName(out), new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
+  const ok = await offerFile(tplFileName(out), await tplZip(out));
   if (!kept) toast('この端末には保存できませんでした(容量不足)。テンプレートファイルを使ってください。', { ms: 6000 });
   else if (ok) toast(`テンプレート「${out.name}」を保存しました`);
   return out;
