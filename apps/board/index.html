@@ -354,7 +354,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.13.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.13.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -2958,8 +2958,6 @@ function renderPdfPage(L, items, pageNo, pageCount, dpi){
   c.fillStyle = '#fff'; c.fillRect(0, 0, L.wmm, L.hmm);
   const ink = '#18212a', soft = '#5a6876', rule = '#3a434c';
   c.fillStyle = ink; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
-  c.font = `700 5px ${UIF}`; c.fillText(project.title.trim() || '無題', M, M + 6.5, availW * .6);
-  c.font = `500 2.6px ${UIF}`; c.fillStyle = soft; c.fillText(`総尺 ${fmtSK(totalFrames())}(${fmtTC(totalFrames())})· 全${project.cuts.length}カット · 1920×1080 · 24fps`, M, M + 10.5);
   const yEnd = y0 + thH + rowH * L.rows;
   c.textAlign = 'right'; c.fillStyle = ink; c.font = `600 4px ${MONOF}`; c.fillText(`No. ${pageNo} / ${pageCount}`, M + availW, L.pageNo === 'bottom' ? yEnd + 5 : M + 6.5);
   c.fillStyle = '#eef1f4'; c.fillRect(M, y0, availW, thH);
@@ -2978,14 +2976,19 @@ function renderPdfPage(L, items, pageNo, pageCount, dpi){
     else { c.lineWidth = .3; c.beginPath(); c.moveTo(M, y); c.lineTo(M + availW, y); c.stroke(); }
   });
   for (let r = used + 1; r < L.rows; r++){ const y = y0 + thH + rowH * r; c.lineWidth = .3; c.beginPath(); c.moveTo(M, y); c.lineTo(M + availW, y); c.stroke(); }
+  // empty rows: a large X across the 画面 cell
+  for (let r = used; r < L.rows; r++){
+    const y = y0 + thH + rowH * r, xa = colX[1], xb = colX[1] + colW[1];
+    c.lineWidth = .3; c.beginPath(); c.moveTo(xa, y); c.lineTo(xb, y + rowH); c.moveTo(xb, y); c.lineTo(xa, y + rowH); c.stroke();
+  }
   let pageSum = 0;
   for (const it of items){
     if (it.scene){
       // the scene's name across the whole row (no column rules), larger than the notes
       const y = y0 + thH + rowH * it.r0;
       c.fillStyle = '#fff'; c.fillRect(M + .2, y + .2, availW - .4, rowH - .4);
-      c.fillStyle = ink; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = `700 ${L.sceneFont}px ${UIF}`;
-      c.fillText(it.scene, M + 4, y + rowH / 2, availW - 8);
+      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${L.sceneFont}px ${UIF}`;
+      c.fillText(it.scene, colX[1] + colW[1] / 2, y + rowH / 2, colW[1] + 2 * colW[0] - 4);   // centred on the 画面 column
       continue;
     }
     const e = it.e, y = y0 + thH + rowH * it.r0, spanH = rowH * it.n, last = e.pi === e.c.panels.length - 1;
@@ -3019,8 +3022,7 @@ function renderPdfPage(L, items, pageNo, pageCount, dpi){
   drawPdfCamera(c, items);
   const fy = yEnd + 5;
   c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.fillStyle = ink; c.font = `700 3.2px ${UIF}`;
-  c.fillText(`このページ計  ${fmtSK(pageSum)}`, M + availW - (L.pageNo === 'bottom' ? 30 : 0), fy);
-  c.textAlign = 'left'; c.fillStyle = soft; c.font = `400 2.4px ${UIF}`; c.fillText(`${APP_NAME} ${APP_VERSION}`, M, fy);
+  c.fillText(fmtSK(pageSum), M + availW - (L.pageNo === 'bottom' ? 30 : 0), fy);
   return cv;
 }
 /* Cover: a plain sheet before page 1 (not counted in the page numbers) with the file name and the scene table
@@ -3034,7 +3036,6 @@ function renderPdfCover(L, list, from, dpi){
   const cx = L.wmm / 2, tw = Math.min(150, L.wmm - 2 * M - 20), tx = cx - tw / 2;
   c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
   c.font = `700 9px ${UIF}`; c.fillText(baseName(), cx, M + 48, L.wmm - 2 * M - 10);
-  c.font = `500 3.2px ${UIF}`; c.fillStyle = soft; c.fillText(`総尺 ${fmtSecK(totalFrames())}(${fmtTC(totalFrames())})· 全${project.cuts.length}カット · 1920×1080 · 24fps`, cx, M + 58);
   const rh = 8, nW = 30, dW = 42, nameW = tw - nW - dW, y0 = M + 70;
   const rows = list.slice(from, from + coverRows(L)), lastSheet = from + rows.length >= list.length;
   let y = y0;
@@ -3060,7 +3061,6 @@ function renderPdfCover(L, list, from, dpi){
   }
   c.strokeStyle = rule; c.lineWidth = .3; c.strokeRect(tx, y0, tw, y - y0);
   c.beginPath(); for (const x of [tx + nameW, tx + nameW + nW]){ c.moveTo(x, y0); c.lineTo(x, y); } c.stroke();
-  c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = soft; c.font = `400 2.4px ${UIF}`; c.fillText(`${APP_NAME} ${APP_VERSION}`, M, L.hmm - M);
   return cv;
 }
 function pdfText(s){
