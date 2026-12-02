@@ -26,8 +26,8 @@ async def main():
     tmp = Path(tempfile.mkdtemp(prefix='kontemino-'))
     tone(tmp / 'a.wav', 440, 1.5)
     async with async_playwright() as p:
-        b = await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'], executable_path=os.environ.get('CHROMIUM_PATH') or None)
-        page = await (await b.new_context(viewport={'width': 1440, 'height': 900}, accept_downloads=True)).new_page()
+        b = await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'], executable_path=os.environ.get('CHROMIUM_PATH') or None)
+        page = await (await b.new_context(viewport={'width': 1440, 'height': 900}, accept_downloads=True, permissions=['microphone'])).new_page()
         errs = []
         page.on('pageerror', lambda e: errs.append(str(e)))
         await page.goto(APP); await page.wait_for_selector('.pnl'); await page.wait_for_timeout(600)
@@ -110,6 +110,27 @@ async def main():
         await page.set_input_files('#fileAudio', str(tmp / 'a.wav'))
         await page.wait_for_function('allClips().length === 1 && [...assets.values()].every(a => a.buf)')
         check('audio imported', await ev('allClips()[0].c.length') == 36)
+        # recording: record → re-record → listen → save (placed at the playhead as sound0001)
+        await ev('playhead = 48; placePlayhead()')
+        await page.click('#pAudio'); check('audio bar opens', await ev("!$('#audioBar').hidden && $('#aSave').disabled"))
+        await page.click('#aRec'); await page.wait_for_function('recording()'); await page.wait_for_timeout(500)
+        await page.click('#aRec'); await page.wait_for_function('Rec.take && !Rec.busy')
+        first = await ev('Rec.take.dur')
+        await page.click('#aRec'); await page.wait_for_function('recording()')
+        check('re-record discards the take', await ev('Rec.take === null'))
+        await page.wait_for_timeout(1200); await page.click('#aRec'); await page.wait_for_function('Rec.take && !Rec.busy')
+        check('take recorded', await ev('Rec.take.dur') > first, f"{first} / {await ev('Rec.take.dur')}")
+        await page.click('#aPlay'); check('take plays', await ev('!!Rec.src')); await page.click('#aPlay')
+        await page.click('#aSave'); await page.wait_for_function('allClips().length === 2')
+        rec = await ev("(() => { const x = findClip(selClip), a = assets.get(x.c.asset); return [x.ti, x.c.start, a.name, a.ext, !!a.buf, $('#audioBar').hidden]; })()")
+        check('take saved to the timeline', rec[1:] == [48, 'sound0001', 'wav', True, True], str(rec))
+        # split at the playhead
+        await ev('playhead = 1000; placePlayhead()'); check('split disabled off the clip', await ev("$('#clipSplit').disabled"))
+        await ev('playhead = 60; placePlayhead()'); check('split enabled on the clip', not await ev("$('#clipSplit').disabled"))
+        whole = await ev('(() => { const c = findClip(selClip).c; return c.start + c.length; })()')
+        await page.click('#clipSplit')
+        parts = await ev('allClips().filter(x => x.c.asset === findClip(selClip).c.asset).map(x => [x.c.start, x.c.offset, x.c.length])')
+        check('split at the playhead', sorted(parts) == [[48, 0, 12], [60, 12, whole - 60]], str(parts))
         # exports
         async def download(click, name, dialog=False):
             if dialog:
@@ -131,7 +152,7 @@ async def main():
         z = await download('#bSave', 'project.zip')
         await page.click('#bNew'); await page.click('dialog .btn:nth-child(2)'); await page.wait_for_timeout(300)
         await page.click('#bOpen'); await page.set_input_files('#fileOpen', str(z))
-        await page.wait_for_function('allClips().length === 1'); await page.wait_for_timeout(300)
+        await page.wait_for_function('allClips().length === 3'); await page.wait_for_timeout(300)
         check('zip round trip', before == await ev(sig))
         await page.reload(); await page.wait_for_selector('.pnl'); await page.wait_for_timeout(800)
         check('device storage reload', before == await ev(sig))
