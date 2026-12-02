@@ -432,7 +432,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.14.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.14.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -2918,9 +2918,9 @@ const A4W = 210, A4H = 297, PDF_ROWS = 5, PDF_COLS = ['CUT', '画面', 'アク�
 const PDF_FONT = 3.2, PDF_SCENE_FONT = 5.6;
 const TPL0 = (() => {
   const M = 8, top = M + 12, head = top + 7, bottom = A4H - M - 7, rowH = (bottom - head) / PDF_ROWS;
-  const pic = Math.min((rowH - 4) * 16 / 9, (A4W - 2 * M) * .5) + 4, text = (A4W - 2 * M - 12 - pic - 15) / 2;
+  const pic = Math.min(rowH * 16 / 9, (A4W - 2 * M) * .5), text = (A4W - 2 * M - 12 - pic - 15) / 2;
   const xs = [M, M + 12]; xs.push(xs[1] + pic, xs[1] + pic + text, xs[1] + pic + 2 * text, A4W - M);
-  return Object.freeze({ kind: 'kontemino-template', v: 1, name: '', xs, ys: [top, head, bottom], pad: 2,
+  return Object.freeze({ kind: 'kontemino-template', v: 1, name: '', xs, ys: [top, head, bottom], pad: 0,
     pageNo: { x: A4W - M, y: M + 6.5, size: 4, align: 'right', fmt: 'no-of' },
     total: { x: A4W - M, y: bottom + 5, size: 3.2, split: false }, bg: null, bgPrint: false });
 })();
@@ -3107,7 +3107,7 @@ function renderPdfPage(T, items, pageNo, pageCount, dpi, opt = {}){
     // 秒 is written once per cut, on its last panel; the page total adds up only what is written on this page
     const sx = colX[4] + colW[4] / 2; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
     if (last){
-      const sy = e.c.panels.length > 1 || it.n > 1 ? y + spanH - 4 : y + 7.5;
+      const sy = y + spanH - 4;   // always at the bottom of the cut's last row
       c.fillStyle = ink; c.font = `600 ${colW[4] > 16 ? 5 : Math.min(4.2, colW[4] * .3)}px ${MONOF}`; c.fillText(fmtSK(cutFrames(e.c)), sx, sy, colW[4] - 1);
       pageSum += cutFrames(e.c);
     }
