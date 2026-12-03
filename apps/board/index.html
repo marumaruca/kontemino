@@ -455,7 +455,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.16.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.16.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -2656,8 +2656,10 @@ $('#tPaper').onclick = async () => {
 };
 /* ---------- 下絵 (one image per panel, under the drawing) ----------
    The 下絵 button opens a bar (読み込み / クリップボード / 削除). While it is open the 下絵 can be moved, scaled (corners) and
-   rotated (knob) on the stage. The image is kept as loaded (PNG or JPEG, at most 3840 px on its longer side). */
-const BG_MAX = 3840;
+   rotated (knob) on the stage. The image is stored as a JPEG of at most 1080 px on its longer side (a storyboard needs no more;
+   it keeps files and memory small). A PNG or JPEG already within that size is kept as loaded; anything else is redrawn
+   on white as a JPEG (a larger image, or another format). */
+const BG_MAX = 1080;
 function renderBgUI(){
   const has = !!(Ed.id && Ed.st().bg);
   $('#bgLoad').disabled = has; $('#bgPaste').disabled = has; $('#bgDel').disabled = !has;
@@ -2668,10 +2670,12 @@ async function setBgImage(blob){
   try {
     const bmp = await createImageBitmap(blob); const iw = bmp.width, ih = bmp.height; let out = blob;
     if (!/^image\/(png|jpeg)$/.test(blob.type) || Math.max(iw, ih) > BG_MAX){
-      const k = Math.min(1, BG_MAX / Math.max(iw, ih)), cv = Object.assign(document.createElement('canvas'), { width: Math.round(iw * k), height: Math.round(ih * k) });
-      cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
-      out = blob.type === 'image/jpeg' ? await canvasBlob(cv, 'image/jpeg', .92) : await canvasBlob(cv);
+      const k = Math.min(1, BG_MAX / Math.max(iw, ih)), cv = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(iw * k)), height: Math.max(1, Math.round(ih * k)) });
+      const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);   // transparent parts become white (the paper)
+      c.imageSmoothingQuality = 'high'; c.drawImage(bmp, 0, 0, cv.width, cv.height);
+      out = await canvasBlob(cv, 'image/jpeg', .9);
     }
+    bmp.close && bmp.close();
     await bgBitmap(out);
     const k = Math.min(W / iw, H / ih);
     Ed.apply({ ...Ed.st(), bg: out, bgT: { x: W / 2, y: H / 2, w: iw * k, h: ih * k, r: 0, f: false } });
