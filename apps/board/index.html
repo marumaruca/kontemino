@@ -181,6 +181,7 @@ textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .alabel.is-mute{text-decoration:line-through;opacity:.55}
 .aclip{position:absolute;top:4px;bottom:4px;box-sizing:border-box;background:var(--aclip);border:1px solid var(--aclip-b);border-radius:5px;overflow:hidden;touch-action:pan-x;cursor:grab;user-select:none;-webkit-user-select:none}
 .aclip.is-sel{box-shadow:0 0 0 2px var(--blue);z-index:2}
+.amarq{position:absolute;z-index:8;border:1px dashed var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent);pointer-events:none}
 .aclip.is-mute{opacity:.45}
 .aclip canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .aname{position:absolute;left:6px;top:1px;right:6px;font-size:10px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
@@ -463,7 +464,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.18.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.19.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -532,7 +533,7 @@ const fmtSecK = f => `${Math.floor(f / FPS)}秒${f % FPS}コマ`;
    Sound files live in `assets` (id -> {id, name, type, ext, blob, buf, peaks, dur}); project.audio.assets keeps their names for saving. */
 const assets = new Map();
 const storedAudio = new Set();
-let selClip = null;
+let selClips = new Set();   // ids of the selected clips
 const allClips = () => project.audio.tracks.flatMap((t, ti) => t.clips.map(c => ({ c, t, ti })));
 function audioEnd(){ let e = 0; for (const { c } of allClips()) e = Math.max(e, c.start + c.length); return e; }
 function referencedAssets(){ return new Set(allClips().map(x => x.c.asset)); }
@@ -1939,7 +1940,7 @@ function buildRuler(secs){
   ruler.innerHTML = html;
 }
 function placePlayhead(follow){
-  const x = fx(playhead); phEl.style.left = x + 'px'; if (selClip) renderSplitBtn();
+  const x = fx(playhead); phEl.style.left = x + 'px'; if (selClips.size) renderSplitBtn();
   if (follow){ const l = tlScroll.scrollLeft, w = tlScroll.clientWidth; if (x > l + w - 40 || x < l) tlScroll.scrollLeft = x - 60; }
 }
 function renderTC(){ $('#tcNow').textContent = fmtTC(playhead); if (!playing){ drawOverlay(); renderCamUI(); } }
@@ -2026,7 +2027,7 @@ track.addEventListener('pointerdown', e => {
   const pid = pnl ? pnl.dataset.id : project.cuts[ci].panels[0].id;
   if (pnl && e.target.closest('[data-h]')){
     e.preventDefault(); e.stopPropagation(); track.setPointerCapture(e.pointerId);
-    tl = { mode: 'resize', pid, pid0: e.pointerId, x0: e.clientX, f0: loc(pid).p.frames };
+    tl = { mode: 'resize', pid, pid0: e.pointerId, x0: e.clientX, f0: loc(pid).p.frames, A: audioAnchors() };
     if (pid !== selPid) selectPanel(pid, false);
     return;
   }
@@ -2044,7 +2045,7 @@ track.addEventListener('pointermove', e => {
   }
   if (tl.mode === 'resize'){
     const p = loc(tl.pid).p; const nf = Math.max(SNAP, Math.round((tl.f0 + dx / pps * FPS) / SNAP) * SNAP);
-    if (nf !== p.frames){ p.frames = nf; layoutTimeline(); renderDetail(); }
+    if (nf !== p.frames){ p.frames = nf; applyAnchors(tl.A); layoutTimeline(); renderDetail(); renderClipBar(); }
     return;
   }
   if (tl.mode === 'press'){
@@ -2075,8 +2076,9 @@ function endTl(e){
   if (t.mode === 'move'){
     t.blk.classList.remove('is-drag'); t.blk.style.transform = '';
     if (e.type === 'pointerup' && t.target != null){
+      const A = audioAnchors();
       const from = project.cuts.findIndex(c => c.id === t.cutId); const [c] = project.cuts.splice(from, 1); project.cuts.splice(t.target, 0, c);
-      changed(); buildTimeline(); renderDetail();
+      applyAnchors(A); changed(); buildTimeline(); renderDetail();
       playhead = panelStart(selPid); placePlayhead(); renderTC();
     }
   }
@@ -2091,7 +2093,7 @@ function audioChanged(){ changed(); buildAudio(false); layoutTimeline(); }
 function buildAudio(layout = true){
   project.audio.tracks.forEach((t, ti) => {
     lanes[ti].innerHTML = `<span class="alabel${t.mute ? ' is-mute' : ''}" data-mute="${ti}" title="タップでミュート切り替え">A${ti + 1}</span>` +
-      t.clips.map(c => { const a = assets.get(c.asset); return `<div class="aclip${c.id === selClip ? ' is-sel' : ''}${t.mute ? ' is-mute' : ''}" data-clip="${c.id}"><canvas></canvas><span class="aname">${esc(a ? a.name : '音声')}</span><i class="ah l" data-edge="l"></i><i class="ah r" data-edge="r"></i></div>`; }).join('');
+      t.clips.map(c => { const a = assets.get(c.asset); return `<div class="aclip${selClips.has(c.id) ? ' is-sel' : ''}${t.mute ? ' is-mute' : ''}" data-clip="${c.id}"><canvas></canvas><span class="aname">${esc(a ? a.name : '音声')}</span><i class="ah l" data-edge="l"></i><i class="ah r" data-edge="r"></i></div>`; }).join('');
   });
   if (layout) layoutAudio();
   renderClipBar();
@@ -2143,7 +2145,7 @@ async function importAudio(files){
     if (!a.buf){ toast(`「${f.name}」は読み込めませんでした。WAV・MP3・M4Aなどを選んでください。`, { ms: 6000 }); continue; }
     last = placeAsset(a, start); start += last.length;
   }
-  if (last){ selClip = last.id; audioChanged(); toast('音声を読み込みました。クリップをドラッグして位置を調整できます。'); }
+  if (last){ selClips = new Set([last.id]); audioChanged(); toast('音声を読み込みました。クリップをドラッグして位置を調整できます。'); }
 }
 // put a decoded sound on A1 (or A2 when A1 is occupied there) at `start`
 function placeAsset(a, start){
@@ -2155,59 +2157,157 @@ function placeAsset(a, start){
   project.audio.tracks[ti].clips.push(clip); return clip;
 }
 function findClip(id){ for (const x of allClips()) if (x.c.id === id) return x; return null; }
+// the selected clips (several after a range selection or Shift/Ctrl+click), in timeline order
+const selList = () => allClips().filter(x => selClips.has(x.c.id)).sort((a, b) => a.c.start - b.c.start || a.ti - b.ti);
+function setSel(ids){ selClips = new Set(ids); for (const el of tlInner.querySelectorAll('.aclip')) el.classList.toggle('is-sel', selClips.has(el.dataset.clip)); renderClipBar(); }
 function renderClipBar(){
-  const x = selClip && findClip(selClip); $('#clipBar').hidden = !x;
-  if (!x) return; const a = assets.get(x.c.asset);
-  $('#clipName').textContent = `A${x.ti + 1} · ${a ? a.name : '音声'} · ${fmtTC(x.c.start)}〜 ${fmtSK(x.c.length)}`;
-  $('#clipGain').value = Math.round(x.c.gain * 100); $('#clipGainOut').textContent = Math.round(x.c.gain * 100) + '%';
+  const L = selList(); $('#clipBar').hidden = !L.length;
+  if (!L.length) return;
+  if (L.length === 1){ const x = L[0], a = assets.get(x.c.asset); $('#clipName').textContent = `A${x.ti + 1} · ${a ? a.name : '音声'} · ${fmtTC(x.c.start)}〜 ${fmtSK(x.c.length)}`; }
+  else { const s = L[0].c.start, e = Math.max(...L.map(x => x.c.start + x.c.length)); $('#clipName').textContent = `${L.length}個の音声 · ${fmtTC(s)}〜 ${fmtSK(e - s)}`; }
+  // the volume shows the first clip's; moving the slider sets every selected clip to that value
+  const g = Math.round(L[0].c.gain * 100), same = L.every(x => Math.round(x.c.gain * 100) === g);
+  $('#clipGain').value = g; $('#clipGainOut').textContent = same ? g + '%' : g + '%〜';
+  $('#clipSplit').title = L.length > 1 ? '再生ヘッドの位置で、そこにかかっている選択中の音声を2つに分ける' : '再生ヘッドの位置でこの音声を2つに分ける';
+  $('#clipDel').title = L.length > 1 ? '選択中の音声をすべて削除 (Delete)' : 'この音声クリップを削除 (Delete)';
   renderSplitBtn();
 }
-// the split button works only while the playhead is inside the selected clip
+// the split button works only while the playhead is inside a selected clip
 const canSplit = x => !!x && playhead > x.c.start && playhead < x.c.start + x.c.length;
-function renderSplitBtn(){ const b = $('#clipSplit'); if (b) b.disabled = !canSplit(selClip && findClip(selClip)); }
+function renderSplitBtn(){ const b = $('#clipSplit'); if (b) b.disabled = !selList().some(canSplit); }
 function splitClip(){
-  const x = selClip && findClip(selClip); if (!canSplit(x)) return;
-  const c = x.c, cut = playhead - c.start, oldLen = c.length;
-  const b = { id: uid(), asset: c.asset, start: playhead, offset: c.offset + cut, length: oldLen - cut, gain: c.gain };
-  c.length = cut; x.t.clips.splice(x.t.clips.indexOf(c) + 1, 0, b);
-  selClip = b.id; audioChanged();
+  const L = selList().filter(canSplit); if (!L.length) return;
+  const done = [];
+  for (const x of L){
+    const c = x.c, cut = playhead - c.start, oldLen = c.length;
+    const b = { id: uid(), asset: c.asset, start: playhead, offset: c.offset + cut, length: oldLen - cut, gain: c.gain };
+    c.length = cut; x.t.clips.splice(x.t.clips.indexOf(c) + 1, 0, b); done.push({ c, b, oldLen });
+  }
+  const before = [...selClips];
+  selClips = new Set([...selClips].filter(id => !done.some(d => d.c.id === id)).concat(done.map(d => d.b.id))); audioChanged();
   resyncAudio();
-  toast('音声を分割しました', { action: '元に戻す', ms: 6000, onAction: () => { const y = findClip(b.id); if (y) y.t.clips.splice(y.t.clips.indexOf(b), 1); c.length = oldLen; selClip = c.id; audioChanged(); } });
+  toast(done.length > 1 ? `${done.length}個の音声を分割しました` : '音声を分割しました', { action: '元に戻す', ms: 6000, onAction: () => {
+    for (const d of done){ const y = findClip(d.b.id); if (y) y.t.clips.splice(y.t.clips.indexOf(d.b), 1); d.c.length = d.oldLen; }
+    selClips = new Set(before); audioChanged(); resyncAudio();
+  }});
 }
-function selectClip(id){ selClip = id; for (const el of tlInner.querySelectorAll('.aclip')) el.classList.toggle('is-sel', el.dataset.clip === id); renderClipBar(); }
+function selectClip(id){ setSel(id ? [id] : []); }
 function deleteClip(){
-  const x = selClip && findClip(selClip); if (!x) return;
-  const i = x.t.clips.indexOf(x.c); x.t.clips.splice(i, 1); selClip = null; audioChanged();
-  toast('音声クリップを削除しました', { action: '元に戻す', ms: 6000, onAction: () => { x.t.clips.splice(Math.min(i, x.t.clips.length), 0, x.c); selClip = x.c.id; audioChanged(); } });
+  const L = selList(); if (!L.length) return;
+  const del = L.map(x => ({ x, i: x.t.clips.indexOf(x.c) })).sort((a, b) => b.i - a.i);
+  for (const d of del) d.x.t.clips.splice(d.i, 1);
+  selClips = new Set(); audioChanged(); resyncAudio();
+  toast(del.length > 1 ? `${del.length}個の音声を削除しました` : '音声クリップを削除しました', { action: '元に戻す', ms: 6000, onAction: () => {
+    for (const d of [...del].reverse()) d.x.t.clips.splice(Math.min(d.i, d.x.t.clips.length), 0, d.x.c);
+    selClips = new Set(del.map(d => d.x.c.id)); audioChanged(); resyncAudio();
+  }});
 }
+/* Clips follow the panel under their head, like linked clips in a video editor: take audioAnchors() before panel
+   lengths or the order of panels / cuts change, and applyAnchors() after. A clip keeps its distance from the start of
+   that panel, so it moves with the panel (and its cut) and its length never changes, even when it reaches into later
+   panels or cuts. A clip after the last panel keeps its distance from the end. When the panel is deleted, its clips
+   stay where the panel was (at the start of what now comes after it). */
+function audioAnchors(){
+  const fl = flat(), total = totalFrames(), order = fl.map(e => e.p.id), out = [];
+  for (const { c } of allClips()){
+    if (c.start >= total){ out.push({ c, end: c.start - total }); continue; }
+    let lo = 0, hi = fl.length - 1; while (lo < hi){ const m = (lo + hi + 1) >> 1; if (fl[m].start <= c.start) lo = m; else hi = m - 1; }
+    out.push({ c, pid: fl[lo].p.id, i: lo, d: c.start - fl[lo].start });
+  }
+  return { out, order };
+}
+function applyAnchors(A, only){
+  const st = new Map(flat().map(e => [e.p.id, e.start])), total = totalFrames();
+  let moved = false;
+  for (const a of A.out){
+    if (only && !only.has(a.c.id)) continue;
+    let ns;
+    if (a.end != null) ns = total + a.end;
+    else if (st.has(a.pid)) ns = st.get(a.pid) + a.d;
+    else { ns = total; for (let j = a.i + 1; j < A.order.length; j++) if (st.has(A.order[j])){ ns = st.get(A.order[j]); break; } }
+    ns = Math.max(0, ns); if (ns !== a.c.start){ a.c.start = ns; moved = true; }
+  }
+  if (moved) resyncAudio();
+  return moved;
+}
+// clips whose head is on one of these panels, with their place on it (to put them back when a deletion is undone)
+const anchorsOn = (A, ids) => ({ out: A.out.filter(a => a.pid && ids.includes(a.pid)), order: A.order });
 function snapTargets(){ const out = [playhead]; for (const e of flat()) out.push(e.start); out.push(totalFrames()); return out; }
+/* Pointer on the audio lanes (Apple Pencil / mouse only):
+   - a clip: select it and drag to move. When it is one of several selected clips, all of them move together.
+     Shift / Ctrl / ⌘ + click adds or removes a clip from the selection. The edges trim that one clip.
+   - an empty part of a lane: drag a rectangle to select every clip it touches (on both lanes); a plain tap clears the selection. */
 let ad = null;
+const marqEl = document.createElement('div'); marqEl.className = 'amarq'; marqEl.hidden = true; tlInner.appendChild(marqEl);
+// iPad: keep an Apple Pencil drag on the lanes from scrolling the timeline (it would cancel a clip drag or range selection);
+// a finger still scrolls. Touch.touchType is 'stylus' for the Pencil in Safari.
+for (const lane of lanes) lane.addEventListener('touchstart', e => { if (!tlCompact && [...e.changedTouches].some(t => t.touchType === 'stylus')) e.preventDefault(); }, { passive: false });
 for (const lane of lanes){
   // fingers do nothing on the audio lanes either (no clip drag, trim, select or mute), as on the cut row; a finger drag scrolls
   lane.addEventListener('pointerdown', e => {
     if (e.pointerType === 'touch') return;
     const lab = e.target.closest('[data-mute]');
     if (lab){ const t = project.audio.tracks[+lab.dataset.mute]; t.mute = !t.mute; changed(); buildAudio(); resyncAudio(); return; }
-    const el = e.target.closest('.aclip'); if (!el){ selectClip(null); return; }
+    const el = e.target.closest('.aclip');
+    if (!el){
+      e.preventDefault(); try { lane.setPointerCapture(e.pointerId); } catch {}
+      const r = tlInner.getBoundingClientRect(), add = e.shiftKey || e.ctrlKey || e.metaKey;
+      ad = { mode: 'marq', pid: e.pointerId, x0: e.clientX - r.left, y0: e.clientY - r.top, cx0: e.clientX, cy0: e.clientY, base: add ? [...selClips] : [], moved: false };
+      return;
+    }
     const x = findClip(el.dataset.clip); if (!x) return;
     e.preventDefault(); el.setPointerCapture(e.pointerId);
     const edge = e.target.closest('[data-edge]');
-    ad = { mode: edge ? edge.dataset.edge : 'move', x, el, pid: e.pointerId, x0: e.clientX, y0: e.clientY, s0: x.c.start, o0: x.c.offset, l0: x.c.length, moved: false, targets: snapTargets() };
-    selectClip(x.c.id);
+    if (!edge && (e.shiftKey || e.ctrlKey || e.metaKey)){
+      const s = new Set(selClips); if (s.has(x.c.id)) s.delete(x.c.id); else s.add(x.c.id); setSel([...s]); return;
+    }
+    const inSel = selClips.has(x.c.id);
+    const group = !edge && inSel && selClips.size > 1 ? selList().map(y => ({ c: y.c, s0: y.c.start, ti0: y.ti })) : null;
+    ad = { mode: edge ? edge.dataset.edge : 'move', x, el, pid: e.pointerId, x0: e.clientX, y0: e.clientY, s0: x.c.start, o0: x.c.offset, l0: x.c.length, ti0: x.ti, moved: false, targets: snapTargets(), group, tapOne: inSel && selClips.size > 1 && !edge };
+    if (!inSel) selectClip(x.c.id);
   });
 }
 function snapF(f){ const tol = 6 / pps * FPS; let best = f, bd = tol; for (const t of ad.targets){ const d = Math.abs(t - f); if (d < bd){ bd = d; best = t; } } return best; }
+// the track (A1 = 0, A2 = 1) under a y position in the timeline
+const laneAt = y => y < lanes[1].offsetTop ? 0 : 1;
+function moveClipTo(c, ti){ const x = findClip(c.id); if (!x || x.ti === ti) return; x.t.clips.splice(x.t.clips.indexOf(c), 1); project.audio.tracks[ti].clips.push(c); }
+function marquee(e){
+  const r = tlInner.getBoundingClientRect(), x1 = e.clientX - r.left, y1 = e.clientY - r.top;
+  const L = Math.min(ad.x0, x1), R = Math.max(ad.x0, x1), T = Math.min(ad.y0, y1), B = Math.max(ad.y0, y1);
+  Object.assign(marqEl.style, { left: L + 'px', top: T + 'px', width: (R - L) + 'px', height: (B - T) + 'px' }); marqEl.hidden = false;
+  const hit = [];
+  for (const el of tlInner.querySelectorAll('.aclip')){
+    const b = el.getBoundingClientRect(), bl = b.left - r.left, bt = b.top - r.top;
+    if (bl < R && bl + b.width > L && bt < B && bt + b.height > T) hit.push(el.dataset.clip);
+  }
+  setSel([...new Set([...ad.base, ...hit])]);
+}
 tlInner.addEventListener('pointermove', e => {
   if (!ad || ad.pid !== e.pointerId) return;
+  if (ad.mode === 'marq'){
+    if (!ad.moved && Math.abs(e.clientX - ad.cx0) < 4 && Math.abs(e.clientY - ad.cy0) < 4) return;
+    ad.moved = true; marquee(e); return;
+  }
   const dF = Math.round((e.clientX - ad.x0) / pps * FPS), c = ad.x.c, a = assets.get(c.asset);
   const srcLen = a && a.dur ? Math.round(a.dur * FPS) : c.offset + c.length;
   if (Math.abs(e.clientX - ad.x0) > 3 || Math.abs(e.clientY - ad.y0) > 3) ad.moved = true;
+  if (!ad.moved) return;
   if (ad.mode === 'move'){
-    let ns = Math.max(0, ad.s0 + dF); const sEnd = snapF(ns + c.length) - c.length, sStart = snapF(ns);
-    if (sStart !== ns) ns = sStart; else if (sEnd !== ns) ns = Math.max(0, sEnd);
-    c.start = ns;
-    const r = tlInner.getBoundingClientRect(), y = e.clientY - r.top, ti = y < 170 ? 0 : 1;
-    if (ti !== ad.x.ti){ const from = ad.x.t; from.clips.splice(from.clips.indexOf(c), 1); const to = project.audio.tracks[ti]; to.clips.push(c); ad.x = { c, t: to, ti }; buildAudio(); ad.el = tlInner.querySelector(`.aclip[data-clip="${c.id}"]`); try { ad.el.setPointerCapture(e.pointerId); } catch {} }
+    // snap the grabbed clip's head or tail to cut / panel starts and the playhead; the others keep their distance to it
+    const minS = ad.group ? ad.s0 - Math.min(...ad.group.map(g => g.s0)) : 0;
+    let ns = Math.max(minS, ad.s0 + dF); const sEnd = snapF(ns + c.length) - c.length, sStart = snapF(ns);
+    if (sStart !== ns && sStart >= minS) ns = sStart; else if (sEnd !== ns) ns = Math.max(minS, sEnd);
+    const r = tlInner.getBoundingClientRect(), dt = laneAt(e.clientY - r.top) - ad.ti0;
+    if (ad.group){
+      const d = ns - ad.s0, okT = ad.group.every(g => g.ti0 + dt >= 0 && g.ti0 + dt <= 1);
+      let rebuilt = false;
+      for (const g of ad.group){ g.c.start = g.s0 + d; const ti = okT ? g.ti0 + dt : g.ti0; if (findClip(g.c.id).ti !== ti){ moveClipTo(g.c, ti); rebuilt = true; } }
+      if (rebuilt){ buildAudio(); ad.el = tlInner.querySelector(`.aclip[data-clip="${c.id}"]`); try { ad.el.setPointerCapture(e.pointerId); } catch {} }
+    } else {
+      c.start = ns;
+      const ti = ad.ti0 + dt;
+      if (ti !== findClip(c.id).ti){ moveClipTo(c, ti); buildAudio(); ad.el = tlInner.querySelector(`.aclip[data-clip="${c.id}"]`); try { ad.el.setPointerCapture(e.pointerId); } catch {} }
+    }
   } else if (ad.mode === 'l'){
     let no = clamp(ad.o0 + dF, 0, ad.o0 + ad.l0 - 1); let ns = ad.s0 + (no - ad.o0);
     if (ns < 0){ no -= ns; ns = 0; }
@@ -2219,7 +2319,13 @@ tlInner.addEventListener('pointermove', e => {
   }
   layoutTimeline(); renderClipBar();
 });
-function endAd(e){ if (!ad || ad.pid !== e.pointerId) return; const m = ad.moved; ad = null; if (m){ changed(); resyncAudio(); } }
+function endAd(e){
+  if (!ad || ad.pid !== e.pointerId) return;
+  const t = ad; ad = null;
+  if (t.mode === 'marq'){ marqEl.hidden = true; if (!t.moved && e.type === 'pointerup') setSel(t.base); return; }
+  if (t.moved){ changed(); resyncAudio(); }
+  else if (t.tapOne && e.type === 'pointerup') selectClip(t.x.c.id);   // a tap on one of several selected clips selects only it
+}
 tlInner.addEventListener('pointerup', endAd);
 tlInner.addEventListener('pointercancel', endAd);
 $('#fileAudio').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length){ setEditBar(null); importAudio(fs); } };
@@ -2330,7 +2436,7 @@ function saveTake(){
   const a = { id: uid(), name: nextSoundName(), type: 'audio/wav', ext: 'wav', blob: wavBlob(buf), buf, dur: buf.duration, peaks: computePeaks(buf) };
   if (ctx && buf.sampleRate !== ctx.sampleRate) a.buf = null;
   const clip = placeAsset(a, playhead); Rec.take = null;
-  setEditBar(null); selClip = clip.id; audioChanged();
+  setEditBar(null); selClips = new Set([clip.id]); audioChanged();
   if (!a.buf) decodeAsset(a).then(() => layoutAudio());
   toast('録音をタイムラインに置きました。クリップをドラッグして位置を調整できます。');
 }
@@ -2339,7 +2445,7 @@ $('#aFile').onclick = () => $('#fileAudio').click();
 $('#aRec').onclick = () => { if (recording()) stopRec(false); else if (!Rec.busy) startRec(); };
 $('#aPlay').onclick = playTake;
 $('#aSave').onclick = saveTake;
-$('#clipGain').addEventListener('input', e => { const x = selClip && findClip(selClip); if (!x) return; x.c.gain = +e.target.value / 100; $('#clipGainOut').textContent = e.target.value + '%'; changed(); });
+$('#clipGain').addEventListener('input', e => { const L = selList(); if (!L.length) return; for (const x of L) x.c.gain = +e.target.value / 100; $('#clipGainOut').textContent = e.target.value + '%'; changed(); });
 $('#clipDel').onclick = deleteClip;
 $('#clipNone').onclick = () => selectClip(null);
 
@@ -2401,47 +2507,51 @@ function selectPanel(pid, movePlayhead){
   if (movePlayhead){ playhead = panelStart(pid); placePlayhead(); renderTC(); }
   scrollToPanel(pid);
 }
-function afterStructure(pid){ fixScenes(); changed(); buildTimeline(); selPid = null; selectPanel(pid, true); renderDetail(); }
+function afterStructure(pid, A){ if (A) applyAnchors(A); fixScenes(); changed(); buildTimeline(); selPid = null; selectPanel(pid, true); renderDetail(); }
 function addPanel(offset, dup){
   if (act) cancelAct();
   const L = loc(selPid); const np = dup ? { ...L.p, id: uid() } : blankPanel(72);
   if (!dup && L.p.paper) np.paper = L.p.paper;
   art.set(np.id, dup ? artOf(L.p.id) : emptyArt()); dirtyArt.add(np.id);
-  L.c.panels.splice(L.pi + offset, 0, np); afterStructure(np.id);
+  const A = audioAnchors(); L.c.panels.splice(L.pi + offset, 0, np); afterStructure(np.id, A);
 }
 function deletePanel(){
   if (act) cancelAct();
   const L = loc(selPid); if (L.c.panels.length === 1){ deleteCut(); return; }
-  const { c, pi, p } = L, st = art.get(p.id);
+  const { c, pi, p } = L, st = art.get(p.id), A = audioAnchors(), on = anchorsOn(A, [p.id]);
   c.panels.splice(pi, 1); art.delete(p.id); dirtyArt.add(p.id);
-  afterStructure(c.panels[Math.min(pi, c.panels.length - 1)].id);
+  afterStructure(c.panels[Math.min(pi, c.panels.length - 1)].id, A);
   toast(`パネルを削除しました`, { action: '元に戻す', ms: 6000, onAction: () => {
-    if (!project.cuts.includes(c)) return; c.panels.splice(Math.min(pi, c.panels.length), 0, p); if (st) art.set(p.id, st); dirtyArt.add(p.id); afterStructure(p.id);
+    if (!project.cuts.includes(c)) return; const B = audioAnchors();
+    c.panels.splice(Math.min(pi, c.panels.length), 0, p); if (st) art.set(p.id, st); dirtyArt.add(p.id);
+    const back = new Set(on.out.map(a => a.c.id)); B.out = B.out.filter(a => !back.has(a.c.id)); applyAnchors(on); afterStructure(p.id, B);
   }});
 }
 function movePanel(d){
   const L = loc(selPid), j = L.pi + d; if (j < 0 || j >= L.c.panels.length) return;
-  const [p] = L.c.panels.splice(L.pi, 1); L.c.panels.splice(j, 0, p); afterStructure(p.id);
+  const A = audioAnchors(); const [p] = L.c.panels.splice(L.pi, 1); L.c.panels.splice(j, 0, p); afterStructure(p.id, A);
 }
 function addCutAt(index){
   if (act) cancelAct();
   const c = blankCut(); art.set(c.panels[0].id, emptyArt()); dirtyArt.add(c.panels[0].id);
-  project.cuts.splice(index, 0, c); afterStructure(c.panels[0].id);
+  const A = audioAnchors(); project.cuts.splice(index, 0, c); afterStructure(c.panels[0].id, A);
 }
 function deleteCut(){
   if (act) cancelAct();
   const L = loc(selPid); const { c, ci } = L; const sts = c.panels.map(p => [p.id, art.get(p.id)]);
+  const A = audioAnchors(), on = anchorsOn(A, c.panels.map(p => p.id));
   project.cuts.splice(ci, 1); for (const p of c.panels){ art.delete(p.id); dirtyArt.add(p.id); }
   if (!project.cuts.length){ const n = blankCut(); project.cuts.push(n); art.set(n.panels[0].id, emptyArt()); dirtyArt.add(n.panels[0].id); }
-  afterStructure(project.cuts[Math.min(ci, project.cuts.length - 1)].panels[0].id);
+  afterStructure(project.cuts[Math.min(ci, project.cuts.length - 1)].panels[0].id, A);
   toast(`CUT ${ci + 1} を削除しました`, { action: '元に戻す', ms: 6000, onAction: () => {
+    const B = audioAnchors();
     project.cuts.splice(Math.min(ci, project.cuts.length), 0, c); for (const [id, st] of sts){ if (st) art.set(id, st); dirtyArt.add(id); }
-    afterStructure(c.panels[0].id);
+    const back = new Set(on.out.map(a => a.c.id)); B.out = B.out.filter(a => !back.has(a.c.id)); applyAnchors(on); afterStructure(c.panels[0].id, B);
   }});
 }
 function moveCut(d){
   const L = loc(selPid), j = L.ci + d; if (j < 0 || j >= project.cuts.length) return;
-  const [c] = project.cuts.splice(L.ci, 1); project.cuts.splice(j, 0, c); afterStructure(selPid);
+  const A = audioAnchors(); const [c] = project.cuts.splice(L.ci, 1); project.cuts.splice(j, 0, c); afterStructure(selPid, A);
 }
 function splitCut(){
   const L = loc(selPid); if (!L || L.pi === 0) return;
@@ -2679,7 +2789,7 @@ function setCompact(on){
   tlCompact = on; $('#tl').classList.toggle('is-compact', on); try { localStorage.setItem('konte.tlCompact', on ? '1' : '0'); } catch {}
   const b = $('#pCompact'); b.setAttribute('aria-pressed', on); b.title = on ? 'タイムラインを元の大きさに戻す' : 'タイムラインを小さくする'; b.setAttribute('aria-label', b.title);
   $('#compactIco').innerHTML = on ? '<path d="M3 11h10L8 4z"/>' : '<path d="M3 5h10l-5 7z"/>';
-  if (on && selClip) selectClip(null);
+  if (on && selClips.size) selectClip(null);
 }
 $('#pCompact').onclick = () => setCompact(!tlCompact);
 try { if (localStorage.getItem('konte.tlCompact') === '1') setCompact(true); } catch {}
@@ -2808,9 +2918,9 @@ document.addEventListener('keydown', e => {
   else if (k === 'l') setTool('lasso');
   else if (k === 'k') setTool('camera');
   else if (k === 'c' || k === 'v') rotateViewStep(k === 'c' ? -1 : 1);
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && Ed.tool === 'camera' && !selClip){ e.preventDefault(); $('#camDelKey').click(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && Ed.tool === 'camera' && !selClips.size){ e.preventDefault(); $('#camDelKey').click(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && Ed.sel){ e.preventDefault(); deleteSel(); }
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && selClip){ e.preventDefault(); deleteClip(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && selClips.size){ e.preventDefault(); deleteClip(); }
   else if (e.key === 'Escape' && editBar === 'tool') cancelToolBar();
   else if (e.key === 'Escape' && editBar) setEditBar(null);
   else if (e.key === 'Escape'){ if (act && (act.type === 'xform' || act.type === 'lasso')) cancelAct(); else clearSel(); }
@@ -3094,7 +3204,7 @@ async function loadProject(p, states, unsaved, auds = new Map()){
   dirtyArt.clear(); for (const q of allPanels()) dirtyArt.add(q.id);
   unsavedFile = unsaved; setFileHandle(null);
   try { if (dbOk){ await DB.clear('images'); await DB.clear('vectors'); await DB.clear('audio'); } } catch { dbOk = false; }
-  assets.clear(); storedAudio.clear(); selClip = null;
+  assets.clear(); storedAudio.clear(); selClips = new Set();
   setAssetsFromMeta(auds);
   await showProject(); fitView();
   persist(); decodeAllAssets();
