@@ -172,7 +172,7 @@ textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .alane[data-t="1"]{top:170px}
 .alabel{position:sticky;left:0;z-index:7;display:inline-block;margin:3px 0 0 2px;padding:1px 5px;border-radius:4px;background:var(--panel);border:1px solid var(--line);font:600 10px var(--f-num);color:var(--mute);cursor:pointer;user-select:none;-webkit-user-select:none}
 .alabel.is-mute{text-decoration:line-through;opacity:.55}
-.aclip{position:absolute;top:4px;bottom:4px;box-sizing:border-box;background:var(--aclip);border:1px solid var(--aclip-b);border-radius:5px;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.aclip{position:absolute;top:4px;bottom:4px;box-sizing:border-box;background:var(--aclip);border:1px solid var(--aclip-b);border-radius:5px;overflow:hidden;touch-action:pan-x;cursor:grab;user-select:none;-webkit-user-select:none}
 .aclip.is-sel{box-shadow:0 0 0 2px var(--blue);z-index:2}
 .aclip.is-mute{opacity:.45}
 .aclip canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -455,7 +455,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.16.2';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.16.3';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -1980,7 +1980,10 @@ function scrubAudio(f){
   });
 }
 let scrub = null;
+// Fingers do not move the playhead (on the ruler or the compact timeline): the side of the hand resting there while drawing
+// would make it jump and change the panel shown. Apple Pencil and the mouse still work.
 ruler.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') return;
   e.preventDefault(); scrub = e.pointerId; ruler.setPointerCapture(e.pointerId); scrubF = -1;
   // resume inside the touch itself (iPad requires it)
   if (allClips().length){ const ctx = audioCtx(); if (ctx && ctx.state !== 'running') ctx.resume().then(() => scrubAudio(playhead)).catch(() => {}); }
@@ -1991,7 +1994,10 @@ ruler.addEventListener('pointerup', e => { if (scrub === e.pointerId) scrub = nu
 ruler.addEventListener('pointercancel', () => { scrub = null; });
 
 let tl = null;
+// Fingers do nothing on the cut / panel row either (no panel switch, length or camera-key drag): the side of the hand resting
+// there while drawing would change the panel shown. A finger drag still scrolls the timeline.
 track.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') return;
   const blk = e.target.closest('.blk'); if (!blk) return;
   const cutId = blk.dataset.cut, pnl = e.target.closest('.pnl');
   const ci = project.cuts.findIndex(c => c.id === cutId); if (ci < 0) return;
@@ -2010,7 +2016,7 @@ track.addEventListener('pointerdown', e => {
     return;
   }
   tl = { mode: 'press', pid, cutId, pid0: e.pointerId, x0: e.clientX, y0: e.clientY, type: e.pointerType, blk };
-  if (e.pointerType !== 'touch') { try { track.setPointerCapture(e.pointerId); } catch {} }
+  try { track.setPointerCapture(e.pointerId); } catch {}
 });
 track.addEventListener('pointermove', e => {
   if (!tl || tl.pid0 !== e.pointerId) return;
@@ -2027,7 +2033,6 @@ track.addEventListener('pointermove', e => {
     return;
   }
   if (tl.mode === 'press'){
-    if (tl.type === 'touch'){ if (Math.abs(dx) > 8 || Math.abs(e.clientY - tl.y0) > 8) tl = null; return; }
     if (Math.abs(dx) > 5){ tl.mode = 'move'; tl.blk.classList.add('is-drag'); }
     else return;
   }
@@ -2163,7 +2168,9 @@ function deleteClip(){
 function snapTargets(){ const out = [playhead]; for (const e of flat()) out.push(e.start); out.push(totalFrames()); return out; }
 let ad = null;
 for (const lane of lanes){
+  // fingers do nothing on the audio lanes either (no clip drag, trim, select or mute), as on the cut row; a finger drag scrolls
   lane.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') return;
     const lab = e.target.closest('[data-mute]');
     if (lab){ const t = project.audio.tracks[+lab.dataset.mute]; t.mute = !t.mute; changed(); buildAudio(); resyncAudio(); return; }
     const el = e.target.closest('.aclip'); if (!el){ selectClip(null); return; }
@@ -2664,6 +2671,7 @@ try { if (localStorage.getItem('konte.tlCompact') === '1') setCompact(true); } c
 let tlScrub = null;
 tlInner.addEventListener('pointerdown', e => {
   if (!tlCompact || e.target.closest('#ruler')) return;
+  if (e.pointerType === 'touch'){ e.stopPropagation(); return; }
   e.preventDefault(); e.stopPropagation(); tlScrub = e.pointerId; try { tlInner.setPointerCapture(e.pointerId); } catch {}
   setPlayheadFromX(e.clientX);
 }, true);
