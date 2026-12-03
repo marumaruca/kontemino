@@ -161,7 +161,7 @@ textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .zoom input{width:110px;accent-color:var(--blue)}
 .tl-scroll{overflow-x:auto;overflow-y:hidden;background:var(--track);border-top:1px solid var(--line)}
 .tl-inner{position:relative;height:212px}
-.ruler{position:absolute;left:0;right:0;top:0;height:22px;cursor:ew-resize;touch-action:none;border-bottom:1px solid var(--line);background:var(--panel)}
+.ruler{position:absolute;left:0;right:0;top:0;height:22px;overflow:hidden;cursor:ew-resize;touch-action:none;border-bottom:1px solid var(--line);background:var(--panel)}
 .tick{position:absolute;bottom:0;width:1px;height:6px;background:var(--mute);opacity:.6}
 .tick.lab{height:10px;opacity:1}
 .tick.sub{height:3px;opacity:.35}
@@ -172,7 +172,7 @@ textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .alane[data-t="1"]{top:170px}
 .alabel{position:sticky;left:0;z-index:7;display:inline-block;margin:3px 0 0 2px;padding:1px 5px;border-radius:4px;background:var(--panel);border:1px solid var(--line);font:600 10px var(--f-num);color:var(--mute);cursor:pointer;user-select:none;-webkit-user-select:none}
 .alabel.is-mute{text-decoration:line-through;opacity:.55}
-.aclip{position:absolute;top:4px;bottom:4px;box-sizing:border-box;background:var(--aclip);border:1px solid var(--aclip-b);border-radius:5px;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.aclip{position:absolute;top:4px;bottom:4px;box-sizing:border-box;background:var(--aclip);border:1px solid var(--aclip-b);border-radius:5px;overflow:hidden;touch-action:pan-x;cursor:grab;user-select:none;-webkit-user-select:none}
 .aclip.is-sel{box-shadow:0 0 0 2px var(--blue);z-index:2}
 .aclip.is-mute{opacity:.45}
 .aclip canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -455,7 +455,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.16.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.16.3';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -982,6 +982,33 @@ async function ensureThumb(id){
   const old = thumbs.get(id); if (old) URL.revokeObjectURL(old.url);
   const url = URL.createObjectURL(tb); thumbs.set(id, { st, cam, url }); return url;
 }
+/* Thumbnails waiting to be made are drawn a few at a time (about 12 ms of drawing, then the page gets a turn; at most six
+   JPEGs are being encoded at once), nearest the middle of the visible timeline first, so opening a long project does not freeze the page
+   (drawing all 400 at once took ~1.7 s). */
+const thumbQ = new Set(), thumbPend = new Set(); let thumbBusy = false;
+function queueThumbs(ids){
+  if (!ids.length) return;
+  const start = new Map(flat().map(e => [e.p.id, e.start])), mid = (tlScroll.scrollLeft + tlScroll.clientWidth / 2 - PADL) / pps * FPS;
+  const all = [...new Set([...thumbQ, ...ids])].filter(id => start.has(id));
+  all.sort((a, b) => Math.abs(start.get(a) - mid) - Math.abs(start.get(b) - mid));
+  thumbQ.clear(); for (const id of all) thumbQ.add(id);
+  if (!thumbBusy) runThumbs();
+}
+async function runThumbs(){
+  thumbBusy = true;
+  try {
+    while (thumbQ.size){
+      const t0 = performance.now();
+      while (thumbQ.size && thumbPend.size < 6 && performance.now() - t0 < 12){
+        const id = thumbQ.values().next().value; thumbQ.delete(id);
+        if (!hasPanel(id) || thumbFresh(id)) continue;
+        const pr = refreshThumb(id).catch(() => {}).finally(() => thumbPend.delete(pr)); thumbPend.add(pr);
+      }
+      // a few JPEGs at a time, so the ones in view are finished first instead of queueing behind all the others
+      if (thumbPend.size >= 6) await Promise.race(thumbPend); else await nextFrame();
+    }
+  } finally { thumbBusy = false; }
+}
 async function refreshThumb(id){
   const url = await ensureThumb(id);
   const box = $(`.pnl[data-id="${id}"] .blk-th`); if (!box || !url) return;
@@ -1220,7 +1247,7 @@ function paintOverlay(){
   const m = paperMap(), S = (x, y) => [m.ox + x * m.sc, m.oy + y * m.sc];
   const blue = '#2a76b8';
   if (act && act.type === 'lasso' && act.pts.length > 1){
-    c.beginPath(); act.pts.forEach(([x, y], i) => { const [a, b] = S(x, y); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.closePath();
+    polyPath(c, act.pts.map(([x, y]) => S(x, y)));
     c.fillStyle = 'rgba(42,118,184,.08)'; c.fill(); c.setLineDash([5, 4]); c.lineWidth = 1.5; c.strokeStyle = blue; c.stroke(); c.setLineDash([]);
   }
   const box = curBox();
@@ -1238,9 +1265,11 @@ function paintOverlay(){
   }
 }
 
+// Path through the points [[x, y], ...], closed unless open is set.
+function polyPath(c, pts, open){ c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); if (!open) c.closePath(); }
 function boxHandles(c, S, m, box, color){
   const cs = boxCorners(box).map(([x, y]) => S(x, y));
-  c.beginPath(); cs.forEach(([a, b], i) => i ? c.lineTo(a, b) : c.moveTo(a, b)); c.closePath();
+  polyPath(c, cs);
   c.setLineDash([6, 4]); c.lineWidth = 1.3; c.strokeStyle = color; c.stroke(); c.setLineDash([]);
   const rh = rotHandle(box, m);
   c.beginPath(); c.moveTo(rh.ax, rh.ay); c.lineTo(rh.x, rh.y); c.stroke();
@@ -1272,10 +1301,10 @@ function paintCamera(c, S, m){
   const cc = camCtx(); if (!cc) return;
   const on = Ed.tool === 'camera', K = camKeys(cc.cut);
   if (!on && !K.length) return;
-  const poly = cs => { c.beginPath(); cs.forEach(([x, y], i) => { const [a, b] = S(x, y); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.closePath(); };
+  const poly = cs => polyPath(c, cs.map(([x, y]) => S(x, y)));
   const letter = (k, i, size, color) => { const [a, b] = S(...camCorners(k)[0]); c.fillStyle = color; c.font = `700 ${size}px ${MONOF}`; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(keyName(i), a + 5, b + 4); };
   if (on){
-    if (K.length > 1){ c.beginPath(); K.forEach((k, i) => { const [a, b] = S(k.x, k.y); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.lineWidth = 1; c.strokeStyle = 'rgba(214,69,61,.45)'; c.stroke(); }
+    if (K.length > 1){ polyPath(c, K.map(k => S(k.x, k.y)), true); c.lineWidth = 1; c.strokeStyle = 'rgba(214,69,61,.45)'; c.stroke(); }
     K.forEach((k, i) => { if (i === cc.key) return; poly(camCorners(k)); c.setLineDash([4, 4]); c.lineWidth = 1; c.strokeStyle = 'rgba(214,69,61,.6)'; c.stroke(); c.setLineDash([]); letter(k, i, 12, 'rgba(214,69,61,.85)'); });
   }
   poly(camCorners(cc.cam));
@@ -1322,7 +1351,7 @@ function camTo(P, shift){
   drawOverlay(); renderCamUI();
 }
 let camHist = [], camFut = [];
-const roundCam = c => ({ x: Math.round(c.x * 20) / 20, y: Math.round(c.y * 20) / 20, s: Math.round(c.s * 1e4) / 1e4, r: Math.round(c.r * 100) / 100 });
+const roundCam = c => ({ x: q20(c.x), y: q20(c.y), s: Math.round(c.s * 1e4) / 1e4, r: Math.round(c.r * 100) / 100 });
 // Every camera change goes through here so it can be undone (Ctrl+Z while the camera tool is active).
 function camEdit(cut, fn){
   const before = cut.camera ? JSON.stringify(cut.camera) : null; fn();
@@ -1810,6 +1839,8 @@ function startAudio(f0){
   });
   return t0;
 }
+// After the clips change during playback, start the sound again from the playhead so it matches.
+function resyncAudio(){ if (playing && aClock){ playF0 = playhead; aT0 = startAudio(playhead); } }
 function stopAudio(){ for (const s2 of aSources) try { s2.stop(); } catch {} aSources = []; }
 async function play(){
   if (playing){ stopPlay(); return; }
@@ -1852,8 +1883,8 @@ function buildTimeline(){
     c.panels.map(p => { const url = thumbFresh(p.id) ? thumbs.get(p.id).url : '';
       return `<div class="pnl" data-id="${p.id}"><div class="blk-th">${url ? `<img alt="" src="${url}">` : ''}</div><div class="blk-h" data-h="1" title="ドラッグで尺を調整(6コマ単位)"></div></div>`; }).join('') + `<div class="ckeys"></div></div>`
   ).join('');
-  buildAudio(); markSelected(); layoutTimeline();
-  for (const p of allPanels()) if (!thumbFresh(p.id)) refreshThumb(p.id);
+  buildAudio(false); markSelected(); layoutTimeline();
+  queueThumbs(allPanels().filter(p => !thumbFresh(p.id)).map(p => p.id));
 }
 function layoutTimeline(){
   const total = totalFrames();
@@ -1875,8 +1906,15 @@ function layoutTimeline(){
     if (kb) kb.innerHTML = camKeys(c).map((k, i) => `<i class="ckey" data-k="${i}" style="left:${clamp(Math.min(k.f, cf - 1) / FPS * pps, 6, bw - 7)}px" title="カメラ キー${keyName(i)} ${fmtSK(k.f)}(ドラッグで時間を変更)"></i>`).join('');
     s += cf;
   });
+  // the ruler is rebuilt only when the zoom changes or the timeline grows past the next whole minute (not on every drag step)
+  const secs = Math.ceil((width - PADL) / pps / 60) * 60, rk = `${pps}|${secs}`;
+  if (rulerKey !== rk){ rulerKey = rk; buildRuler(secs); }
+  layoutAudio(); placePlayhead(); renderTransport(); renderScenes();
+}
+let rulerKey = '';
+function buildRuler(secs){
   const lab = [1, 2, 5, 10, 15, 30, 60].find(v => v * pps >= 54) || 60;
-  const minor = pps >= 14 ? 1 : 5; const secs = Math.ceil((width - PADL) / pps);
+  const minor = pps >= 14 ? 1 : 5;
   let html = '';
   for (let s2 = 0; s2 <= secs; s2 += minor){
     const isLab = s2 % lab === 0; const m = Math.floor(s2 / 60);
@@ -1884,7 +1922,6 @@ function layoutTimeline(){
     if (pps >= 48) for (let q = 1; q < 4; q++) html += `<div class="tick sub" style="left:${PADL + (s2 + q / 4) * pps}px"></div>`;
   }
   ruler.innerHTML = html;
-  layoutAudio(); placePlayhead(); renderTransport(); renderScenes();
 }
 function placePlayhead(follow){
   const x = fx(playhead); phEl.style.left = x + 'px'; if (selClip) renderSplitBtn();
@@ -1943,7 +1980,10 @@ function scrubAudio(f){
   });
 }
 let scrub = null;
+// Fingers do not move the playhead (on the ruler or the compact timeline): the side of the hand resting there while drawing
+// would make it jump and change the panel shown. Apple Pencil and the mouse still work.
 ruler.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') return;
   e.preventDefault(); scrub = e.pointerId; ruler.setPointerCapture(e.pointerId); scrubF = -1;
   // resume inside the touch itself (iPad requires it)
   if (allClips().length){ const ctx = audioCtx(); if (ctx && ctx.state !== 'running') ctx.resume().then(() => scrubAudio(playhead)).catch(() => {}); }
@@ -1954,7 +1994,10 @@ ruler.addEventListener('pointerup', e => { if (scrub === e.pointerId) scrub = nu
 ruler.addEventListener('pointercancel', () => { scrub = null; });
 
 let tl = null;
+// Fingers do nothing on the cut / panel row either (no panel switch, length or camera-key drag): the side of the hand resting
+// there while drawing would change the panel shown. A finger drag still scrolls the timeline.
 track.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') return;
   const blk = e.target.closest('.blk'); if (!blk) return;
   const cutId = blk.dataset.cut, pnl = e.target.closest('.pnl');
   const ci = project.cuts.findIndex(c => c.id === cutId); if (ci < 0) return;
@@ -1973,7 +2016,7 @@ track.addEventListener('pointerdown', e => {
     return;
   }
   tl = { mode: 'press', pid, cutId, pid0: e.pointerId, x0: e.clientX, y0: e.clientY, type: e.pointerType, blk };
-  if (e.pointerType !== 'touch') { try { track.setPointerCapture(e.pointerId); } catch {} }
+  try { track.setPointerCapture(e.pointerId); } catch {}
 });
 track.addEventListener('pointermove', e => {
   if (!tl || tl.pid0 !== e.pointerId) return;
@@ -1990,7 +2033,6 @@ track.addEventListener('pointermove', e => {
     return;
   }
   if (tl.mode === 'press'){
-    if (tl.type === 'touch'){ if (Math.abs(dx) > 8 || Math.abs(e.clientY - tl.y0) > 8) tl = null; return; }
     if (Math.abs(dx) > 5){ tl.mode = 'move'; tl.blk.classList.add('is-drag'); }
     else return;
   }
@@ -2029,12 +2071,15 @@ track.addEventListener('pointercancel', endTl);
 
 /* ---------- audio tracks ---------- */
 const lanes = [$('#lane0'), $('#lane1')];
-function buildAudio(){
+// After clips are added / removed: rebuild the lanes and lay out the timeline (which lays out the clips too).
+function audioChanged(){ changed(); buildAudio(false); layoutTimeline(); }
+function buildAudio(layout = true){
   project.audio.tracks.forEach((t, ti) => {
     lanes[ti].innerHTML = `<span class="alabel${t.mute ? ' is-mute' : ''}" data-mute="${ti}" title="タップでミュート切り替え">A${ti + 1}</span>` +
       t.clips.map(c => { const a = assets.get(c.asset); return `<div class="aclip${c.id === selClip ? ' is-sel' : ''}${t.mute ? ' is-mute' : ''}" data-clip="${c.id}"><canvas></canvas><span class="aname">${esc(a ? a.name : '音声')}</span><i class="ah l" data-edge="l"></i><i class="ah r" data-edge="r"></i></div>`; }).join('');
   });
-  layoutAudio(); renderClipBar();
+  if (layout) layoutAudio();
+  renderClipBar();
 }
 function layoutAudio(){
   const k = dpr();
@@ -2083,7 +2128,7 @@ async function importAudio(files){
     if (!a.buf){ toast(`「${f.name}」は読み込めませんでした。WAV・MP3・M4Aなどを選んでください。`, { ms: 6000 }); continue; }
     last = placeAsset(a, start); start += last.length;
   }
-  if (last){ selClip = last.id; changed(); buildAudio(); layoutTimeline(); toast('音声を読み込みました。クリップをドラッグして位置を調整できます。'); }
+  if (last){ selClip = last.id; audioChanged(); toast('音声を読み込みました。クリップをドラッグして位置を調整できます。'); }
 }
 // put a decoded sound on A1 (or A2 when A1 is occupied there) at `start`
 function placeAsset(a, start){
@@ -2110,22 +2155,24 @@ function splitClip(){
   const c = x.c, cut = playhead - c.start, oldLen = c.length;
   const b = { id: uid(), asset: c.asset, start: playhead, offset: c.offset + cut, length: oldLen - cut, gain: c.gain };
   c.length = cut; x.t.clips.splice(x.t.clips.indexOf(c) + 1, 0, b);
-  selClip = b.id; changed(); buildAudio(); layoutTimeline();
-  if (playing && aClock){ playF0 = playhead; aT0 = startAudio(playhead); }
-  toast('音声を分割しました', { action: '元に戻す', ms: 6000, onAction: () => { const y = findClip(b.id); if (y) y.t.clips.splice(y.t.clips.indexOf(b), 1); c.length = oldLen; selClip = c.id; changed(); buildAudio(); layoutTimeline(); } });
+  selClip = b.id; audioChanged();
+  resyncAudio();
+  toast('音声を分割しました', { action: '元に戻す', ms: 6000, onAction: () => { const y = findClip(b.id); if (y) y.t.clips.splice(y.t.clips.indexOf(b), 1); c.length = oldLen; selClip = c.id; audioChanged(); } });
 }
 function selectClip(id){ selClip = id; for (const el of tlInner.querySelectorAll('.aclip')) el.classList.toggle('is-sel', el.dataset.clip === id); renderClipBar(); }
 function deleteClip(){
   const x = selClip && findClip(selClip); if (!x) return;
-  const i = x.t.clips.indexOf(x.c); x.t.clips.splice(i, 1); selClip = null; changed(); buildAudio(); layoutTimeline();
-  toast('音声クリップを削除しました', { action: '元に戻す', ms: 6000, onAction: () => { x.t.clips.splice(Math.min(i, x.t.clips.length), 0, x.c); selClip = x.c.id; changed(); buildAudio(); layoutTimeline(); } });
+  const i = x.t.clips.indexOf(x.c); x.t.clips.splice(i, 1); selClip = null; audioChanged();
+  toast('音声クリップを削除しました', { action: '元に戻す', ms: 6000, onAction: () => { x.t.clips.splice(Math.min(i, x.t.clips.length), 0, x.c); selClip = x.c.id; audioChanged(); } });
 }
 function snapTargets(){ const out = [playhead]; for (const e of flat()) out.push(e.start); out.push(totalFrames()); return out; }
 let ad = null;
 for (const lane of lanes){
+  // fingers do nothing on the audio lanes either (no clip drag, trim, select or mute), as on the cut row; a finger drag scrolls
   lane.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') return;
     const lab = e.target.closest('[data-mute]');
-    if (lab){ const t = project.audio.tracks[+lab.dataset.mute]; t.mute = !t.mute; changed(); buildAudio(); if (playing && aClock){ playF0 = playhead; aT0 = startAudio(playhead); } return; }
+    if (lab){ const t = project.audio.tracks[+lab.dataset.mute]; t.mute = !t.mute; changed(); buildAudio(); resyncAudio(); return; }
     const el = e.target.closest('.aclip'); if (!el){ selectClip(null); return; }
     const x = findClip(el.dataset.clip); if (!x) return;
     e.preventDefault(); el.setPointerCapture(e.pointerId);
@@ -2157,7 +2204,7 @@ tlInner.addEventListener('pointermove', e => {
   }
   layoutTimeline(); renderClipBar();
 });
-function endAd(e){ if (!ad || ad.pid !== e.pointerId) return; const m = ad.moved; ad = null; if (m){ changed(); if (playing && aClock){ playF0 = playhead; aT0 = startAudio(playhead); } } }
+function endAd(e){ if (!ad || ad.pid !== e.pointerId) return; const m = ad.moved; ad = null; if (m){ changed(); resyncAudio(); } }
 tlInner.addEventListener('pointerup', endAd);
 tlInner.addEventListener('pointercancel', endAd);
 $('#fileAudio').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length){ setEditBar(null); importAudio(fs); } };
@@ -2268,7 +2315,7 @@ function saveTake(){
   const a = { id: uid(), name: nextSoundName(), type: 'audio/wav', ext: 'wav', blob: wavBlob(buf), buf, dur: buf.duration, peaks: computePeaks(buf) };
   if (ctx && buf.sampleRate !== ctx.sampleRate) a.buf = null;
   const clip = placeAsset(a, playhead); Rec.take = null;
-  setEditBar(null); selClip = clip.id; changed(); buildAudio(); layoutTimeline();
+  setEditBar(null); selClip = clip.id; audioChanged();
   if (!a.buf) decodeAsset(a).then(() => layoutAudio());
   toast('録音をタイムラインに置きました。クリップをドラッグして位置を調整できます。');
 }
@@ -2469,10 +2516,11 @@ function setTool(t){
 }
 /* Tool buttons: a click picks the tool; a second click on pen / fill / eraser within 450 ms (counted by hand, as for the
    swatches, so that it works with a finger or Apple Pencil) opens the tool bar: 太さ, 筆圧カーブ, 手ぶれ補正 for that tool. */
-let toolLast = { t: '', at: 0 };
+// A second press on the same thing within 450 ms (pointer-independent, so it works with a finger and Apple Pencil too).
+function doublePress(){ let last = { k: null, t: 0 }; return k => { const now = performance.now(), twice = last.k === k && now - last.t < 450; last = twice ? { k: null, t: 0 } : { k, t: now }; return twice; }; }
+const toolTwice = doublePress();
 for (const b of document.querySelectorAll('.seg [data-tool]')) b.onclick = () => {
-  const t = b.dataset.tool, now = performance.now(), twice = toolLast.t === t && now - toolLast.at < 450;
-  toolLast = twice ? { t: '', at: 0 } : { t, at: now };
+  const t = b.dataset.tool, twice = toolTwice(t);
   setTool(t);
   if (twice && TOOLRANGE[t]) openToolBar();
 };
@@ -2541,11 +2589,10 @@ $('#tbCancel').onclick = cancelToolBar;
 }
 /* Swatches: a click picks the colour for the pen / fill; a second click on the same swatch within 450 ms
    (counted by hand so that it also works with a finger or Apple Pencil) opens the palette bar to change that colour. */
-let swLast = { i: -1, t: 0 };
+const swTwice = doublePress();
 $('#swatches').addEventListener('click', e => {
   const b = e.target.closest('.sw'); if (!b) return;
-  const i = +b.dataset.i, now = performance.now(), twice = swLast.i === i && now - swLast.t < 450;
-  swLast = twice ? { i: -1, t: 0 } : { i, t: now };
+  const i = +b.dataset.i, twice = swTwice(i);
   if (Ed.tool !== 'pen' && Ed.tool !== 'fill') setTool('pen');
   toolCfg[Ed.tool].slot = i; syncToolColors(); saveToolCfg();
   if (twice) openPalEdit(i);
@@ -2624,6 +2671,7 @@ try { if (localStorage.getItem('konte.tlCompact') === '1') setCompact(true); } c
 let tlScrub = null;
 tlInner.addEventListener('pointerdown', e => {
   if (!tlCompact || e.target.closest('#ruler')) return;
+  if (e.pointerType === 'touch'){ e.stopPropagation(); return; }
   e.preventDefault(); e.stopPropagation(); tlScrub = e.pointerId; try { tlInner.setPointerCapture(e.pointerId); } catch {}
   setPlayheadFromX(e.clientX);
 }, true);
@@ -2656,22 +2704,41 @@ $('#tPaper').onclick = async () => {
 };
 /* ---------- 下絵 (one image per panel, under the drawing) ----------
    The 下絵 button opens a bar (読み込み / クリップボード / 削除). While it is open the 下絵 can be moved, scaled (corners) and
-   rotated (knob) on the stage. The image is kept as loaded (PNG or JPEG, at most 3840 px on its longer side). */
-const BG_MAX = 3840;
+   rotated (knob) on the stage. The image is stored as a JPEG of at most 1080 px on its longer side (a storyboard needs no more;
+   it keeps files and memory small). A PNG or JPEG already within that size is kept as loaded; anything else is redrawn
+   on white as a JPEG (a larger image, or another format). */
+const BG_MAX = 1080;
 function renderBgUI(){
   const has = !!(Ed.id && Ed.st().bg);
   $('#bgLoad').disabled = has; $('#bgPaste').disabled = has; $('#bgDel').disabled = !has;
   $('#bgInfo').textContent = has ? 'ドラッグで移動・角で拡大縮小・丸で回転' : '下絵なし';
 }
+// Returns { blob, w, h } (w, h: the original size): the image itself when it is already a small PNG / JPEG (its decoded
+// bitmap then goes straight into the cache), otherwise a JPEG of at most BG_MAX px drawn on white.
+async function shrinkBg(blob){
+  const bmp = await createImageBitmap(blob), iw = bmp.width, ih = bmp.height;
+  if (/^image\/(png|jpeg)$/.test(blob.type) && Math.max(iw, ih) <= BG_MAX){ bgBmp.set(blob, bmp); return { blob, w: iw, h: ih }; }
+  try {
+    const k = Math.min(1, BG_MAX / Math.max(iw, ih)), cv = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(iw * k)), height: Math.max(1, Math.round(ih * k)) });
+    const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);   // transparent parts become white (the paper)
+    c.imageSmoothingQuality = 'high'; c.drawImage(bmp, 0, 0, cv.width, cv.height);
+    return { blob: await canvasBlob(cv, 'image/jpeg', .9), w: iw, h: ih };
+  } finally { if (bmp.close) bmp.close(); }
+}
+// 下絵 saved before 0.16.1 may be up to 3840 px: shrink them when a project is opened (placement bgT is in frame px, so it stays).
+// Returns how many were shrunk; those panels are marked for the device save.
+async function shrinkOldBgs(states){
+  let n = 0;
+  for (const [id, st] of states){
+    if (!st || !st.bg) continue;
+    try { const r = await shrinkBg(st.bg); if (r.blob !== st.bg){ st.bg = r.blob; dirtyArt.add(id); n++; } } catch {}
+  }
+  return n;
+}
 async function setBgImage(blob){
   if (!Ed.id || Ed.st().bg) return;
   try {
-    const bmp = await createImageBitmap(blob); const iw = bmp.width, ih = bmp.height; let out = blob;
-    if (!/^image\/(png|jpeg)$/.test(blob.type) || Math.max(iw, ih) > BG_MAX){
-      const k = Math.min(1, BG_MAX / Math.max(iw, ih)), cv = Object.assign(document.createElement('canvas'), { width: Math.round(iw * k), height: Math.round(ih * k) });
-      cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
-      out = blob.type === 'image/jpeg' ? await canvasBlob(cv, 'image/jpeg', .92) : await canvasBlob(cv);
-    }
+    const { blob: out, w: iw, h: ih } = await shrinkBg(blob);
     await bgBitmap(out);
     const k = Math.min(W / iw, H / ih);
     Ed.apply({ ...Ed.st(), bg: out, bgT: { x: W / 2, y: H / 2, w: iw * k, h: ih * k, r: 0, f: false } });
@@ -2784,7 +2851,8 @@ async function offerFile(name, blob){
   const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return true;
 }
-const baseName = () => (project.title.trim() || '絵コンテ').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 80);
+const safeName = s => s.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_');   // characters Windows / iPad do not allow in file names
+const baseName = () => safeName(project.title.trim() || '絵コンテ').slice(0, 80);
 
 /* ---------- project file (.zip) ---------- */
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -2927,8 +2995,9 @@ async function openProjectFile(file){
     }
     const auds = new Map();
     for (const m of p.audio.assets){ const d = entries.get(`${prefix}audio/${m.id}.${m.ext}`); if (d) auds.set(m.id, new Blob([d], { type: m.type || 'application/octet-stream' })); }
-    await loadProject(p, states, false, auds);
-    toast(`「${p.title || '無題'}」を開きました`);
+    const shrunk = await shrinkOldBgs(states);
+    await loadProject(p, states, shrunk > 0, auds);
+    toast(`「${p.title || '無題'}」を開きました` + (shrunk ? `。大きな下絵${shrunk}枚を長辺${BG_MAX}pxに縮小したので、「保存」するとファイルが小さくなります` : ''), { ms: shrunk ? 7000 : 3500 });
   } catch (e) { toast('このファイルは開けませんでした。kontemino(旧コンテ机)で保存した .zip を選んでください。', { ms: 6000 }); }
 }
 async function loadProject(p, states, unsaved, auds = new Map()){
@@ -2941,14 +3010,17 @@ async function loadProject(p, states, unsaved, auds = new Map()){
   try { if (dbOk){ await DB.clear('images'); await DB.clear('vectors'); await DB.clear('audio'); } } catch { dbOk = false; }
   assets.clear(); storedAudio.clear(); selClip = null;
   setAssetsFromMeta(auds);
+  await showProject(); fitView();
+  persist(); decodeAllAssets();
+}
+// Show the project that was just put in place (at start-up or after 開く / 新規): title, timeline, first panel.
+async function showProject(){
   await ensureBgAll();
   selPid = null; playhead = 0;
   $('#title').value = project.title; $('#sampleNote').hidden = !project.sample;
   if (editBar === 'pal') setEditBar(null);
   syncToolColors(); renderTools();
-  buildTimeline(); selectPanel(project.cuts[0].panels[0].id, true); renderDetail(); fitView();
-  renderStatus(); persist();
-  decodeAllAssets();
+  buildTimeline(); selectPanel(project.cuts[0].panels[0].id, true); renderDetail(); renderStatus(); renderUndo();
 }
 function setAssetsFromMeta(blobs){
   for (const m of project.audio.assets){ const b = blobs.get(m.id); if (b) assets.set(m.id, { ...m, blob: b, buf: null, peaks: null }); }
@@ -3132,7 +3204,7 @@ async function encodeMP4(ov, onProgress, isCancelled, withAudio){
   const encoder = new VideoEncoder({
     output: (chunk, meta) => {
       const d = meta && meta.decoderConfig && meta.decoderConfig.description;
-      if (d && !desc) desc = d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength));
+      if (d && !desc) desc = toU8(d);
       samples.push({ size: sink.add(chunk), ts: chunk.timestamp, key: chunk.type === 'key' });
     },
     error: e => { err = e; }
@@ -3252,7 +3324,7 @@ function drawPdfCamera(c, items){
     c.save(); c.beginPath(); c.rect(it.px - .3, it.py - .3, it.pw + .6, it.ph + .6); c.clip();
     c.strokeStyle = CAMRED; c.fillStyle = CAMRED; c.lineJoin = 'round';
     pts.forEach((cs, i) => {
-      c.lineWidth = .35; c.beginPath(); cs.forEach(([x, y], j) => j ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.stroke();
+      c.lineWidth = .35; polyPath(c, cs); c.stroke();
       if (multi){ c.font = `700 3px ${MONOF}`; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(keyName(first ? i : camKeys(cut).length - 1), cs[0][0] + .8, cs[0][1] + .6); }
     });
     let labeled = false;
@@ -3482,8 +3554,10 @@ function progressUI(d, label){
 }
 function finishDlg(){ delete dlg.dataset.busy; if (dlg.open) dlg.close(); }
 /* ---------- PDF templates (company sheets) ---------- */
-// A template is a small JSON file (docs/template.md). Saved templates are also kept in this browser (localStorage
-// konte.templates) so they can be picked again without the file. The sheet image, if any, travels inside it as a JPEG.
+// A template is a small file (docs/template.md). Saved templates are also kept on this device, in IndexedDB with the work
+// data (meta store, key 'templates'), so they can be picked again without the file. Until 0.16.1 they were kept in
+// localStorage (konte.templates), which holds only ~5 MB for the whole site (about ten templates with a sheet image);
+// those are moved over the first time the list is read. Without IndexedDB, localStorage is still used.
 const TPL_KEY = 'konte.templates', tplImgs = new Map();
 function normTpl(o){
   if (!o || typeof o !== 'object' || o.kind !== 'kontemino-template') throw new Error('not a template');
@@ -3502,15 +3576,30 @@ function normTpl(o){
     total: { x: num(tt.x, 0, A4W, d.total.x), y: num(tt.y, 0, A4H, d.total.y), size: num(tt.size, 2, 12, d.total.size), split: !!tt.split },
     bg, bgPrint: !!(bg && o.bgPrint) };
 }
-function tplList(){ try { const a = JSON.parse(localStorage.getItem(TPL_KEY) || '[]'); return Array.isArray(a) ? a.flatMap(o => { try { return [normTpl(o)]; } catch { return []; } }) : []; } catch { return []; } }
-function tplStore(list){ try { localStorage.setItem(TPL_KEY, JSON.stringify(list)); return true; } catch { return false; } }
-function tplKeep(T){ const list = tplList().filter(t => t.id !== T.id); list.unshift(T); return tplStore(list); }
+const tplLS = () => { try { const a = JSON.parse(localStorage.getItem(TPL_KEY) || 'null'); return Array.isArray(a) ? a : null; } catch { return null; } };
+async function tplRaw(){
+  if (dbOk) try {
+    let a = await DB.get('meta', 'templates');
+    if (!Array.isArray(a)){
+      a = tplLS() || [];
+      if (a.length){ await DB.put('meta', 'templates', a); try { localStorage.removeItem(TPL_KEY); } catch {} }
+    }
+    return a;
+  } catch {}
+  return tplLS() || [];
+}
+async function tplList(){ return (await tplRaw()).flatMap(o => { try { return [normTpl(o)]; } catch { return []; } }); }
+async function tplStore(list){
+  if (dbOk) try { await DB.put('meta', 'templates', list); return true; } catch {}
+  try { localStorage.setItem(TPL_KEY, JSON.stringify(list)); return true; } catch { return false; }
+}
+async function tplKeep(T){ const list = (await tplList()).filter(t => t.id !== T.id); list.unshift(T); return tplStore(list); }
 function tplImg(T){ return T && T.bg ? tplImgs.get(T.bg) || null : null; }
 async function tplLoadImg(T){
   if (!T || !T.bg || tplImgs.has(T.bg)) return;
   try { tplImgs.set(T.bg, await createImageBitmap(await (await fetch(T.bg)).blob())); } catch (e) { console.error(e); }
 }
-const tplFileName = T => `${(T.name || 'テンプレート').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')}.kontemino-template.zip`;
+const tplFileName = T => `${safeName(T.name || 'テンプレート')}.kontemino-template.zip`;
 // Template file: one zip with template.json and the sheet image (sheet.jpg / sheet.png) next to it.
 // Older template files were the bare JSON with the image inlined as a data URL; both are read.
 async function tplZip(T){
@@ -3545,9 +3634,9 @@ async function runPdf(T){
   } catch (e) { toast('PDFを作成できませんでした。もう一度お試しください。'); console.error(e); }
   finally { btn.textContent = label; btn.disabled = false; pdfBusy = false; }
 }
-function pdfMenu(){
+async function pdfMenu(){
   if (pdfBusy) return;
-  const list = tplList();
+  const list = await tplList();
   const rows = list.length ? list.map(t => `<div class="tpl-row"><span>${esc(t.name || '名前なし')}</span><button type="button" class="btn primary" data-a="use" data-id="${t.id}">出力</button><button type="button" class="btn" data-a="edit" data-id="${t.id}">編集</button><button type="button" class="btn danger" data-a="del" data-id="${t.id}">削除</button></div>`).join('')
     : '<p class="tpl-empty">この端末に保存したテンプレートはまだありません。</p>';
   const body = `<div class="pdf-menu">
@@ -3556,12 +3645,12 @@ function pdfMenu(){
     <button type="button" class="opt" data-a="new"><span><b>テンプレートを作成</b><small>会社の用紙に合わせて、表と列の位置・ページ番号・ページ計の位置を決める</small></span></button>
   </div>`;
   dialog({ title: 'PDF出力', body, actions: [{ label: 'やめる', value: null }] });
-  dlg.querySelector('.pdf-menu').onclick = e => {
+  dlg.querySelector('.pdf-menu').onclick = async e => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a, T = list.find(t => t.id === b.dataset.id);
     if (a === 'del'){
-      tplStore(tplList().filter(t => t.id !== T.id)); dlg.close(); pdfMenu();
-      toast(`「${T.name || '名前なし'}」を削除しました`, { action: '元に戻す', onAction: () => { tplKeep(T); if (dlg.open){ dlg.close(); pdfMenu(); } } });
+      await tplStore((await tplList()).filter(t => t.id !== T.id)); dlg.close(); pdfMenu();
+      toast(`「${T.name || '名前なし'}」を削除しました`, { action: '元に戻す', onAction: async () => { await tplKeep(T); if (dlg.open){ dlg.close(); pdfMenu(); } } });
       return;
     }
     dlg.close();
@@ -3576,7 +3665,7 @@ $('#bPdf').onclick = pdfMenu;
 $('#fileTpl').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   let T; try { T = await tplRead(f); } catch { toast('kontemino のテンプレートファイルではありません'); return; }
-  tplKeep(T); runPdf(T);
+  await tplKeep(T); runPdf(T);
 };
 
 /* Template editor: a full-screen page with the live preview of a real page of this project on the left and the
@@ -3652,7 +3741,7 @@ function teClose(){ $('#tplEd').hidden = true; TE.T = null; TE.pages = null; }
 $('#tplCancel').onclick = teClose;
 async function teSave(){
   const T = TE.T; T.name = $('#tplName').value.trim().slice(0, 40) || 'テンプレート';
-  const out = { ...T }; const kept = tplKeep(out);
+  const out = { ...T }; const kept = await tplKeep(out);
   const ok = await offerFile(tplFileName(out), await tplZip(out));
   if (!kept) toast('この端末には保存できませんでした(容量不足)。テンプレートファイルを使ってください。', { ms: 6000 });
   else if (ok) toast(`テンプレート「${out.name}」を保存しました`);
@@ -3858,7 +3947,7 @@ function buildSample(){
 (async function boot(){
   $('#appVer').textContent = APP_VERSION;
   renderTools(); layoutPaper(); resK = wantedRes();
-  let loaded = false, migrated = false;
+  let loaded = false, migrated = false, shrunk = 0;
   try {
     const raw = await DB.get('meta', 'project');
     if (raw){
@@ -3876,6 +3965,8 @@ function buildSample(){
       project = p; unsavedFile = !!(await DB.get('meta', 'unsavedFile')); loaded = true;
       const aBlobs = new Map(); for (const k of await DB.keys('audio')){ const b2 = await DB.get('audio', k); if (b2){ aBlobs.set(k, b2); storedAudio.add(k); } }
       setAssetsFromMeta(aBlobs);
+      shrunk = await shrinkOldBgs(art);
+      if (shrunk) unsavedFile = true;
     }
   } catch (e) { dbOk = false; }
   if (!loaded){
@@ -3883,13 +3974,10 @@ function buildSample(){
     project = p; for (const [k, v] of states){ art.set(k, v); dirtyArt.add(k); }
     unsavedFile = false;
   }
-  await ensureBgAll();
-  $('#title').value = project.title; $('#sampleNote').hidden = !project.sample;
-  if (editBar === 'pal') setEditBar(null);
-  syncToolColors(); renderTools();
-  buildTimeline(); selectPanel(project.cuts[0].panels[0].id, true); renderDetail(); renderStatus(); renderUndo();
-  if (!loaded || migrated) persist();
+  await showProject();
+  if (!loaded || migrated || shrunk) persist();
   decodeAllAssets();
+  if (shrunk) toast(`大きな下絵${shrunk}枚を長辺${BG_MAX}pxに縮小しました。「保存」するとファイルが小さくなります`, { ms: 7000 });
   if (!dbOk) toast('この端末への自動保存ができません。作業内容は「保存」でファイルに残してください。', { ms: 7000 });
   new ResizeObserver(() => layoutTimeline()).observe(tlScroll);
 })();

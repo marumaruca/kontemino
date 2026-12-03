@@ -7,7 +7,7 @@ kontemino の2つのアプリ(制作アプリ・脚本アプリ)は、このフ�
 ```
 project.json              プロジェクト本体(必須)
 vectors/<panelId>.json    パネルの絵(ベクター)。絵のないパネルは省略。zip内では deflate 圧縮
-images/<panelId>.png      パネルの下絵(PNG、または images/<panelId>.jpg の JPEG。長辺3840px以内)。任意。置き方は panel `under`
+images/<panelId>.png      パネルの下絵(PNG、または images/<panelId>.jpg の JPEG。0.16.1 以降に読み込んだものは長辺1080px以内、以前のファイルは長辺3840pxまで)。任意。置き方は panel `under`
 audio/<assetId>.<ext>     音声素材の元ファイル(読み込んだバイト列そのまま)
 ```
 
