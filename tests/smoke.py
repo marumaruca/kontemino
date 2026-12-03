@@ -22,6 +22,18 @@ def tone(path, f, sec, sr=44100):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
         w.writeframes(b''.join(struct.pack('<h', int(12000 * math.sin(2 * math.pi * f * i / sr))) for i in range(int(sr * sec))))
 
+FAKE_PICKERS = """
+window.__picks = 0; window.__writes = 0;
+const fakeHandle = name => ({ kind: 'file', name,
+  queryPermission: async () => 'granted', requestPermission: async () => 'granted',
+  async createWritable(){ let b; return { write: async x => { b = x; }, abort: async () => {}, close: async () => {
+    window.__last = b; window.__writes++;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); a.remove(); } }; },
+  async getFile(){ return new File([window.__last], name, { type: 'application/zip' }); } });
+window.showSaveFilePicker = async o => { window.__picks++; return fakeHandle(o.suggestedName); };
+window.showOpenFilePicker = async () => [fakeHandle('opened.zip')];
+"""
+
 async def main():
     tmp = Path(tempfile.mkdtemp(prefix='kontemino-'))
     tone(tmp / 'a.wav', 440, 1.5)
@@ -30,6 +42,8 @@ async def main():
         page = await (await b.new_context(viewport={'width': 1440, 'height': 900}, accept_downloads=True, permissions=['microphone'])).new_page()
         errs = []
         page.on('pageerror', lambda e: errs.append(str(e)))
+        # stand-ins for Chrome's save / open dialogs (File System Access API): writing a file turns into a download
+        await page.add_init_script(FAKE_PICKERS)
         await page.goto(APP); await page.wait_for_selector('.pnl'); await page.wait_for_timeout(600)
         ev = page.evaluate
         check('sample loaded', await ev('allPanels().length') >= 4)
@@ -361,11 +375,21 @@ async def main():
         await ev("toolCfg.pen.stab = 5; saveToolCfg()"); await page.keyboard.press('b')
         sig = 'JSON.stringify([project.palette || null, project.cuts.map(c => [c.camera || null, c.panels.map(p => [p.frames, artOf(p.id).line.length, p.paper || null, artOf(p.id).bg ? [artOf(p.id).bg.type, roundUnder(bgTOf(artOf(p.id)))] : null]), c.scene || null]), allClips().map(x => [x.c.start, x.c.length])])'
         before = await ev(sig)
+        check('名前を付けて保存 shown where the save dialog exists', await ev("!$('#bSaveAs').hidden"))
         z = await download('#bSave', 'project.zip')
+        check('first 保存 asks where to save', await ev('__picks === 1 && fileHandle && fileHandle.name.endsWith(".zip")') and '保存先' in await ev("$('#fileName').textContent"))
+        await download('#bSave', 'again.zip')
+        check('next 保存 overwrites without asking', await ev('__picks === 1 && __writes === 2 && !unsavedFile'))
+        await download('#bSaveAs', 'saveas.zip')
+        check('名前を付けて保存 asks again', await ev('__picks === 2 && __writes === 3'))
         await page.click('#bNew'); await page.click('dialog .btn:nth-child(2)'); await page.wait_for_timeout(300)
-        await page.click('#bOpen'); await page.set_input_files('#fileOpen', str(z))
+        check('新規 forgets the file', await ev("fileHandle === null && $('#fileName').textContent === ''"))
+        await page.click('#bOpen')
         await page.wait_for_function('allClips().length === 3'); await page.wait_for_timeout(300)
         check('zip round trip', before == await ev(sig))
+        check('開く remembers the file for 保存', await ev("fileHandle && fileHandle.name === 'opened.zip'"))
+        await page.set_input_files('#fileOpen', str(z)); await page.wait_for_timeout(500)
+        check('opening without the dialog forgets the file', await ev('fileHandle === null'))
         await page.reload(); await page.wait_for_selector('.pnl'); await page.wait_for_timeout(800)
         check('device storage reload', before == await ev(sig))
         import zipfile, json as _json

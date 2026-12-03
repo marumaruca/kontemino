@@ -51,6 +51,8 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .title-in:hover,.title-in:focus{border-color:var(--line);background:var(--raise)}
 .status{font-size:12px;color:var(--mute);display:flex;gap:8px;align-items:center;white-space:nowrap;flex:none}
 #saveState{display:inline-block;width:9.5em;overflow:hidden;text-overflow:ellipsis}
+#fileName{display:inline-block;max-width:14em;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+#fileName:empty{display:none}
 .badge{font-size:11px;padding:2px 7px;border-radius:99px;background:var(--red-soft);color:var(--red);font-weight:700}
 .spacer{flex:1}
 .grp{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -305,12 +307,13 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 <header class="bar">
   <div class="brand"><i aria-hidden="true"></i>kontemino<span class="ver" id="appVer"></span></div>
   <input id="title" class="title-in" placeholder="作品タイトル" aria-label="作品タイトル" autocomplete="off">
-  <div class="status"><span id="saveState">この端末に保存済み</span><span id="fileBadge" class="badge" style="visibility:hidden">ファイル未保存</span></div>
+  <div class="status"><span id="saveState">この端末に保存済み</span><span id="fileName" title="保存先のファイル(「保存」で上書きします)"></span><span id="fileBadge" class="badge" style="visibility:hidden">ファイル未保存</span></div>
   <div class="spacer"></div>
   <div class="grp">
     <button class="btn" id="bNew" type="button">新規</button>
     <button class="btn" id="bOpen" type="button">開く</button>
     <button class="btn" id="bSave" type="button" title="プロジェクトを.zipで保存 (Ctrl+S)">保存</button>
+    <button class="btn" id="bSaveAs" type="button" title="保存先とファイル名を選んで保存 (Ctrl+Shift+S)" hidden>名前を付けて保存</button>
     <span class="sep"></span>
     <button class="btn" id="bPdf" type="button" title="A4縦・5段の絵コンテをPDFで書き出す">PDF出力</button>
     <button class="btn primary" id="bMp4" type="button">MP4出力</button>
@@ -460,7 +463,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.17.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.18.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -487,6 +490,10 @@ const art = new Map();
 const dirtyArt = new Set();
 const thumbs = new Map();   // panelId -> {st, url}
 let selPid = null, playhead = 0, pps = 64, playing = false, unsavedFile = false;
+// project file on disk (Chrome / Edge File System Access API, see saveProject)
+const canPick = typeof window.showSaveFilePicker === 'function' && typeof window.showOpenFilePicker === 'function' && window.isSecureContext && !window.claude;
+const ZIP_TYPES = [{ description: 'kontemino プロジェクト (.zip)', accept: { 'application/zip': ['.zip'] } }];
+let fileHandle = null, fileBusy = false;
 const SNAP = 6;              // timeline drags snap panel lengths to 6-frame steps (Japanese storyboard convention)
 const emptyArt = () => ({ line: [], fill: [], bg: null, bgT: null });
 const blankPanel = (frames = 72) => ({ id: uid(), frames, action: '', dialogue: '' });
@@ -706,6 +713,9 @@ async function persist(){
 function renderStatus(){
   $('#saveState').textContent = !dbOk ? '自動保存なし' : saving ? '保存中…' : 'この端末に保存済み';
   $('#fileBadge').style.visibility = unsavedFile ? '' : 'hidden';
+  const fn = fileHandle ? fileHandle.name : '';
+  $('#fileName').textContent = fn ? `保存先: ${fn}` : '';
+  $('#bSave').title = fn ? `「${fn}」に上書き保存 (Ctrl+S)` : canPick ? '保存先を選んでプロジェクトを.zipで保存 (Ctrl+S)' : 'プロジェクトを.zipで保存 (Ctrl+S)';
 }
 
 /* ---------- stroke geometry & rendering ---------- */
@@ -2781,7 +2791,7 @@ $('#noteClose').onclick = () => { project.sample = false; $('#sampleNote').hidde
 document.addEventListener('keydown', e => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
   const mod = e.ctrlKey || e.metaKey;
-  if (mod && e.key.toLowerCase() === 's'){ e.preventDefault(); saveProject(); return; }
+  if (mod && e.key.toLowerCase() === 's'){ e.preventDefault(); saveProject(e.shiftKey); return; }
   if (e.key === 'Alt') altDown = true;
   if (typing || $('#dlg').open || !$('#tplEd').hidden) return;
   if (e.target.type === 'range' && e.key.startsWith('Arrow')) return;   // arrows move a focused slider
@@ -2913,8 +2923,7 @@ function vecParse(obj){
     .map(s => { const o = { c: /^#[0-9a-fA-F]{6}$/.test(s.c) ? s.c : '#1b1f24', p: Float32Array.from(s.p) }; if (typeof s.g === 'string' && s.g.length < 40) o.g = s.g; return o; }) : [];
   return { line: lay(obj && obj.line), fill: lay(obj && obj.fill) };
 }
-async function saveProject(){
-  if (act) cancelAct();
+async function buildProjectZip(){
   const enc = new TextEncoder();
   project.audio.assets = assetMeta();
   // a panel's 下絵 placement goes into project.json as `under` (the image itself into images/)
@@ -2926,8 +2935,79 @@ async function saveProject(){
     if (st.bg) files.push({ name: `images/${p.id}.${bgExt(st.bg)}`, data: new Uint8Array(await st.bg.arrayBuffer()) });
   }
   for (const m of project.audio.assets){ const a = assets.get(m.id); if (a) files.push({ name: `audio/${a.id}.${a.ext}`, data: new Uint8Array(await a.blob.arrayBuffer()) }); }
-  const ok = await offerFile(`${baseName()}.zip`, zipBuild(files));
-  if (ok){ unsavedFile = false; renderStatus(); persist(); toast('プロジェクトを保存しました。このファイルを他の端末で「開く」と続きから作業できます。', { ms: 5000 }); }
+  return zipBuild(files);
+}
+/* Where 保存 puts the file.
+   Chrome / Edge (Windows): File System Access API. The first 保存 (or 名前を付けて保存) asks for the folder and name;
+   after that 保存 overwrites the same file. The handle is kept in IndexedDB so this survives a reload
+   (the browser may ask once more for permission to edit the file).
+   iPad Safari has no such API: 保存 opens the share sheet, where「"ファイル"に保存」lets the user pick the folder each time. */
+function setFileHandle(h){
+  fileHandle = h || null; renderStatus();
+  if (dbOk) DB.put('meta', 'fileHandle', fileHandle).catch(() => {});
+}
+function markSaved(msg){ unsavedFile = false; renderStatus(); persist(); toast(msg, { ms: 5000 }); }
+async function saveProject(asNew = false){
+  if (act) cancelAct();
+  if (fileBusy) return;
+  fileBusy = true;
+  try { if (canPick && await saveViaPicker(asNew === true)) return; await saveViaDownload(); }
+  finally { fileBusy = false; }
+}
+// true when handled (saved, cancelled or failed with a message); false = this browser cannot use the picker here
+async function saveViaPicker(asNew){
+  let h = asNew ? null : fileHandle; const again = !!h;
+  try {
+    if (h){
+      const o = { mode: 'readwrite' };
+      if (await h.queryPermission(o) !== 'granted' && await h.requestPermission(o) !== 'granted'){
+        toast('ファイルへの上書きが許可されませんでした。「名前を付けて保存」で保存先を選び直せます。', { ms: 6000 }); return true;
+      }
+    } else {
+      h = await window.showSaveFilePicker({ suggestedName: fileHandle ? fileHandle.name : `${baseName()}.zip`, types: ZIP_TYPES, id: 'kontemino-project', ...(fileHandle ? { startIn: fileHandle } : {}) });
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return true;           // closed the dialog
+    if (e && (e.name === 'SecurityError' || e.name === 'TypeError')) return false;   // e.g. inside a frame: fall back to a download
+    toast('保存先を選べませんでした。もう一度押してください。', { ms: 5000 }); return true;
+  }
+  const blob = await buildProjectZip();
+  let w = null;
+  try { w = await h.createWritable(); await w.write(blob); await w.close(); }
+  catch (e) {
+    if (w) try { await w.abort(); } catch {}
+    if (again && e && e.name === 'NotFoundError'){ setFileHandle(null); toast('前回の保存先のファイルが見つかりません(移動・削除された可能性があります)。もう一度「保存」を押して保存先を選んでください。', { ms: 7000 }); }
+    else toast('ファイルに書き込めませんでした。ほかのアプリで開いていないか確認するか、「名前を付けて保存」で別の場所に保存してください。', { ms: 7000 });
+    return true;
+  }
+  setFileHandle(h);
+  markSaved(again ? `「${h.name}」に上書き保存しました` : `「${h.name}」に保存しました。次からは「保存」(Ctrl+S)でこのファイルに上書きします。`);
+  return true;
+}
+// iPad: share sheet (「"ファイル"に保存」で保存先を選ぶ). Others: an ordinary download.
+async function saveViaDownload(){
+  const name = `${baseName()}.zip`, blob = await buildProjectZip();
+  const file = typeof File === 'function' ? new File([blob], name, { type: 'application/zip' }) : null;
+  const useShare = !window.claude && file && navigator.maxTouchPoints > 1 && navigator.canShare && navigator.share && (() => { try { return navigator.canShare({ files: [file] }); } catch { return false; } })();
+  if (useShare){
+    const r = await shareFile(file);
+    if (r === true) markSaved('プロジェクトを書き出しました。保存した場所は「ファイル」アプリで確認できます。');
+    if (r !== null) return;
+  }
+  if (await offerFile(name, blob)) markSaved('プロジェクトを保存しました。このファイルを他の端末で「開く」と続きから作業できます。');
+}
+// true = shared, false = cancelled, null = sharing failed (caller downloads instead)
+async function shareFile(file){
+  const go = async () => { try { await navigator.share({ files: [file], title: file.name }); return true; } catch (e) { return e && e.name === 'AbortError' ? false : e && e.name === 'NotAllowedError' ? 'tap' : null; } };
+  let r = await go();
+  if (r === 'tap'){
+    // building the zip took too long and Safari no longer counts it as a tap: ask for one more tap
+    const ok = await dialog({ title: '保存の準備ができました', body: '<p>「保存先を選ぶ」を押すと共有メニューが開きます。「"ファイル"に保存」を選ぶと、保存するフォルダを指定できます。</p>', actions: [{ label: 'やめる', value: false }, { label: '保存先を選ぶ', value: true, kind: 'primary' }] });
+    if (!ok) return false;
+    r = await go(); if (r === 'tap') r = null;
+  }
+  if (r === false) toast('保存を取りやめました');
+  return r;
 }
 // Accepts v3 (cuts with panels) and older files (one drawing per cut: that cut becomes a cut with one panel of the same id).
 function normalize(p){
@@ -3003,7 +3083,8 @@ async function openProjectFile(file){
     const shrunk = await shrinkOldBgs(states);
     await loadProject(p, states, shrunk > 0, auds);
     toast(`「${p.title || '無題'}」を開きました` + (shrunk ? `。大きな下絵${shrunk}枚を長辺${BG_MAX}pxに縮小したので、「保存」するとファイルが小さくなります` : ''), { ms: shrunk ? 7000 : 3500 });
-  } catch (e) { toast('このファイルは開けませんでした。kontemino(旧コンテ机)で保存した .zip を選んでください。', { ms: 6000 }); }
+    return true;
+  } catch (e) { toast('このファイルは開けませんでした。kontemino(旧コンテ机)で保存した .zip を選んでください。', { ms: 6000 }); return false; }
 }
 async function loadProject(p, states, unsaved, auds = new Map()){
   if (playing) stopPlay();
@@ -3011,7 +3092,7 @@ async function loadProject(p, states, unsaved, auds = new Map()){
   project = p; firstCut = null; fixScenes(); art.clear(); for (const t of thumbs.values()) URL.revokeObjectURL(t.url); thumbs.clear(); artCacheSt = null; camHist = []; camFut = [];
   for (const q of allPanels()) art.set(q.id, states.get(q.id) || emptyArt());
   dirtyArt.clear(); for (const q of allPanels()) dirtyArt.add(q.id);
-  unsavedFile = unsaved;
+  unsavedFile = unsaved; setFileHandle(null);
   try { if (dbOk){ await DB.clear('images'); await DB.clear('vectors'); await DB.clear('audio'); } } catch { dbOk = false; }
   assets.clear(); storedAudio.clear(); selClip = null;
   setAssetsFromMeta(auds);
@@ -3032,11 +3113,20 @@ function setAssetsFromMeta(blobs){
   // drop clips whose sound file is missing
   for (const t of project.audio.tracks) t.clips = t.clips.filter(c => assets.has(c.asset));
 }
-$('#bSave').onclick = saveProject;
+$('#bSave').onclick = () => saveProject(false);
+$('#bSaveAs').onclick = () => saveProject(true);
+$('#bSaveAs').hidden = !canPick;
 $('#bOpen').onclick = async () => {
   if (unsavedFile){
     const ok = await dialog({ title: 'ファイルを開きますか', body: '<p>今のコンテは「保存」でファイルに書き出していません。開くと、この端末の作業内容は開いたファイルに置き換わります。</p>', actions: [{ label: 'やめる', value: false }, { label: '開く', value: true, kind: 'primary' }] });
     if (!ok) return;
+  }
+  if (canPick){
+    // remember which file was opened so that 保存 overwrites it
+    let h;
+    try { [h] = await window.showOpenFilePicker({ types: ZIP_TYPES, id: 'kontemino-project', multiple: false }); }
+    catch (e) { if (e && e.name === 'AbortError') return; h = null; }
+    if (h){ if (await openProjectFile(await h.getFile())) setFileHandle(h); return; }
   }
   $('#fileOpen').click();
 };
@@ -3968,6 +4058,7 @@ function buildSample(){
       for (const k of [...vKeys]) if (!live.has(k)) DB.del('vectors', k).catch(() => {});
       for (const k of [...iKeys]) if (!live.has(k)) DB.del('images', k).catch(() => {});
       project = p; unsavedFile = !!(await DB.get('meta', 'unsavedFile')); loaded = true;
+      if (canPick){ const fh = await DB.get('meta', 'fileHandle').catch(() => null); if (fh && typeof fh.createWritable === 'function') fileHandle = fh; }
       const aBlobs = new Map(); for (const k of await DB.keys('audio')){ const b2 = await DB.get('audio', k); if (b2){ aBlobs.set(k, b2); storedAudio.add(k); } }
       setAssetsFromMeta(aBlobs);
       shrunk = await shrinkOldBgs(art);
