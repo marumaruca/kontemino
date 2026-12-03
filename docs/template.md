@@ -1,6 +1,6 @@
 # PDFテンプレートファイルの仕様(v 1)
 
-各社の絵コンテ用紙に合わせてPDFを書き出すための設定。制作アプリの「PDF出力」→「テンプレートを作成」で作り、`<名前>.kontemino-template.zip` として保存する。プロジェクトファイル(.zip、`docs/format.md`)とは別のファイルで、同じ会社の別の作品にも使い回せる。保存したテンプレートは端末のブラウザにも記憶する(localStorage `konte.templates`、URL ごと)。
+各社の絵コンテ用紙に合わせてPDFを書き出すための設定。制作アプリの「PDF出力」→「テンプレートを作成」で作り、`<名前>.kontemino-template.zip` として保存する。プロジェクトファイル(.zip、`docs/format.md`)とは別のファイルで、同じ会社の別の作品にも使い回せる。保存したテンプレートは端末のブラウザにも記憶する(0.16.2 から作業データと同じ IndexedDB `konte-desk` の `meta` の `templates`、URL ごと。0.16.1 までの localStorage `konte.templates` は最初に一覧を開いたときに移し、IndexedDB が使えない環境では localStorage のまま)。
 
 ## .zip の中身
 
@@ -9,7 +9,7 @@ template.json      設定(下記)。bg には同じフォルダの画像のフ�
 sheet.jpg          会社の用紙の画像(A4 全面)。PNG のときは sheet.png。任意
 ```
 
-読み込み側は `template.json` をフォルダの深さに関係なく探し、その場所を基準に画像を探す。0.14.1 までの形式(`.kontemino-template.json` 1つで、`bg` に画像を data URL で書いたもの)もそのまま読める。端末のブラウザに記憶するときは `bg` を data URL にした JSON で持つ。
+読み込み側は `template.json` をフォルダの深さに関係なく探し、その場所を基準に画像を探す。0.14.1 までの形式(`.kontemino-template.json` 1つで、`bg` に画像を data URL で書いたもの)もそのまま読める。端末のブラウザに記憶するときは `bg` を data URL にしたオブジェクトで持つ。
 
 ## template.json
 
