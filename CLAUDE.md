@@ -39,7 +39,8 @@ UI・ドキュメント・コミットメッセージは日本語。コード中
 ## 既知の注意点
 
 - Safari の AudioEncoder は AAC の decoderConfig.description に誤った値を返す(WebKit Bug 302253)。AudioSpecificConfig はアプリ側で生成している。消さないこと。
-- 音声付きMP4は全尺を一度にミックスするため、22分で一時的に約840MBメモリが増える(iPadで止まるおそれ)。区切ってミックスする改修が未着手。
+- MP4出力は音声を20秒ずつミックスして書き出し、映像のデータも数MBごとにBlobへ移す(0.15.1)。22分で出力中に増えるメモリは約350MB(映像エンコーダの分)。全尺を一度にミックスする形に戻さないこと(以前は約840MB増えていた)。
+- 負荷検証: `python3 tests/gen_dummy.py dummy.zip` で22分規模のダミー、`python3 tests/loadtest.py dummy.zip` で開く・編集・再生・PDF・zip・MP4を計測(数分かかる)。
 - ブラウザの自動保存(IndexedDB)は端末とURLごと。iPad はホーム画面に追加して使う(Safari の7日間データ削除を避ける)。
 
 ## 確認のしかた

@@ -442,7 +442,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.15.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.15.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -2840,7 +2840,9 @@ $('#bNew').onclick = async () => {
 };
 
 /* ---------- MP4 (H.264, 1920x1080, 24fps) ---------- */
-function muxMP4(samples, avcC, w, h, fps, audio){
+// video / audio: { samples: [{ size, ts, key | dur }], parts: [Blob] } (the encoded bytes, in sample order, already moved into Blobs)
+function muxMP4(video, avcC, w, h, fps, audio){
+  const samples = video.samples;
   const DELTA = 512, TS = fps * DELTA, N = samples.length;
   const enc = new TextEncoder();
   const u8 = (...a) => new Uint8Array(a);
@@ -2850,7 +2852,7 @@ function muxMP4(samples, avcC, w, h, fps, audio){
   const box = (type, ...c) => { const body = cat(c.flat(Infinity)); return cat([u32(body.length + 8), enc.encode(type), body]); };
   const full = (type, ver, flags, ...c) => box(type, u8(ver, flags >> 16 & 255, flags >> 8 & 255, flags & 255), ...c);
   const matrix = [0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000].map(u32);
-  const sizes = samples.map(s => s.data.length);
+  const sizes = samples.map(s => s.size);
   const keys = []; samples.forEach((s, i) => { if (s.key) keys.push(i + 1); });
   const pts = samples.map(s => Math.round(s.ts * fps / 1e6));
   const needCtts = pts.some((p, i) => p !== i);
@@ -2860,7 +2862,7 @@ function muxMP4(samples, avcC, w, h, fps, audio){
   let aSizes = [], aDurs = [], aEntry = null, aDurT = 0, aDurMs = 0;
   if (audio){
     const sr = audio.sampleRate, ch = audio.channels, def = audio.kind === 'aac' ? 1024 : Math.round(sr * .02);
-    aSizes = audio.samples.map(s => s.data.length);
+    aSizes = audio.samples.map(s => s.size);
     aDurs = audio.samples.map(s => s.dur ? Math.max(1, Math.round(s.dur * sr / 1e6)) : def);
     aDurT = aDurs.reduce((a, b) => a + b, 0); aDurMs = Math.round(aDurT * 1000 / sr);
     const sampleEntry = (type, ...inner) => box(type, u8(0, 0, 0, 0, 0, 0), u16(1), u32(0), u32(0), u16(ch), u16(16), u16(0), u16(0), u32(sr * 65536 >>> 0), ...inner);
@@ -2915,48 +2917,72 @@ function muxMP4(samples, avcC, w, h, fps, audio){
   const moov0 = build(0);
   const moov = build(ftyp.length + moov0.length + 8);
   const dataLen = sizes.reduce((a, b) => a + b, 0) + aSizes.reduce((a, b) => a + b, 0);
-  return new Blob([ftyp, moov, u32(dataLen + 8), enc.encode('mdat'), ...samples.map(s2 => s2.data), ...(audio ? audio.samples.map(s2 => s2.data) : [])], { type: 'video/mp4' });
+  return new Blob([ftyp, moov, u32(dataLen + 8), enc.encode('mdat'), ...video.parts, ...(audio ? audio.parts : [])], { type: 'video/mp4' });
 }
-// Mix both audio tracks for the length of the video (48 kHz stereo).
-async function mixdown(totalF){
+// Collects encoded chunks and moves them into Blobs every few MB, so a long export does not keep every chunk
+// as a JS array until the end (the browser can keep large Blobs outside the page's memory).
+function chunkSink(){
+  const parts = []; let pend = [], bytes = 0;
+  const flush = () => { if (pend.length){ parts.push(new Blob(pend)); pend = []; bytes = 0; } };
+  return { parts, flush, add(chunk){ const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); pend.push(b); bytes += b.length; if (bytes >= 8 << 20) flush(); return b.length; } };
+}
+// Mix both audio tracks for the length of the video (48 kHz stereo) and encode it, 20 seconds at a time:
+// mixing the whole length at once needs ~500 MB for 22 minutes (a 22-minute float buffer), which can stop an iPad.
+// AAC first (plays everywhere); Opus when the browser cannot make AAC.
+// Returns null when no clip is heard, { none: true } when the browser has no audio encoder.
+const MIX_SEC = 20;
+const toU8 = d => d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength));
+async function encodeMixedAudio(totalF, isCancelled, onProgress){
   const C = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!C) return null;
-  const sr = 48000, oc = new C(2, Math.max(1, Math.ceil(totalF / FPS * sr)), sr);
-  let any = false;
+  const sr = 48000, ch = 2, total = Math.max(1, Math.ceil(totalF / FPS * sr));
+  const clips = [];
   for (const t of project.audio.tracks){
     if (t.mute) continue;
     for (const c of t.clips){
       const a = assets.get(c.asset); if (!a || !a.buf || c.start >= totalF) continue;
-      const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = a.buf; g.gain.value = c.gain; src.connect(g); g.connect(oc.destination);
-      src.start(c.start / FPS, c.offset / FPS, Math.min(c.length, totalF - c.start) / FPS); any = true;
+      clips.push({ buf: a.buf, gain: c.gain, s: c.start / FPS, e: (c.start + Math.min(c.length, totalF - c.start)) / FPS, off: c.offset / FPS });
     }
   }
-  return any ? await oc.startRendering() : null;
-}
-const toU8 = d => d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength));
-// AAC first (plays everywhere); Opus when the browser cannot make AAC. Returns null when neither is available.
-async function encodeAudioTrack(buf, isCancelled){
-  if (!('AudioEncoder' in window) || !('AudioData' in window)) return null;
-  const sr = buf.sampleRate, ch = Math.min(2, buf.numberOfChannels);
+  if (!clips.length) return null;
+  if (!('AudioEncoder' in window) || !('AudioData' in window)) return { none: true };
   let cfg = null, kind = null;
   for (const [k, c] of [['aac', { codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: ch, bitrate: 192000 }], ['opus', { codec: 'opus', sampleRate: sr, numberOfChannels: ch, bitrate: 160000 }]]){
     try { const r = await AudioEncoder.isConfigSupported(c); if (r.supported){ cfg = c; kind = k; break; } } catch {}
   }
-  if (!cfg) return null;
-  const samples = []; let desc = null, err = null;
-  const encd = new AudioEncoder({ output: (chunk, meta) => { const d = meta && meta.decoderConfig && meta.decoderConfig.description; if (d && !desc) desc = toU8(d); const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); samples.push({ data: b, ts: chunk.timestamp, dur: chunk.duration }); }, error: e => { err = e; } });
+  if (!cfg) return { none: true };
+  const samples = [], sink = chunkSink(); let desc = null, err = null;
+  const encd = new AudioEncoder({ output: (chunk, meta) => { const d = meta && meta.decoderConfig && meta.decoderConfig.description; if (d && !desc) desc = toU8(d); samples.push({ size: sink.add(chunk), ts: chunk.timestamp, dur: chunk.duration }); }, error: e => { err = e; } });
   encd.configure(cfg);
-  const chans = []; for (let c = 0; c < ch; c++) chans.push(buf.getChannelData(c));
-  const step = Math.round(sr / 10);
-  for (let i = 0; i < buf.length; i += step){
-    if (isCancelled()) throw Object.assign(new Error('cancel'), { code: 'cancel' });
-    const n = Math.min(step, buf.length - i), data = new Float32Array(n * ch);
-    for (let c = 0; c < ch; c++) data.set(chans[c].subarray(i, i + n), c * n);
-    const a = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: ch, timestamp: Math.round(i / sr * 1e6), data });
-    encd.encode(a); a.close(); if (err) throw err;
-    if (encd.encodeQueueSize > 16) await nextFrame();
-  }
-  await encd.flush(); encd.close(); if (err) throw err;
-  return samples.length ? { kind, samples, desc, sampleRate: sr, channels: ch } : null;
+  const CH = MIX_SEC * sr, step = Math.round(sr / 10);
+  try {
+    for (let s0 = 0; s0 < total; s0 += CH){
+      if (isCancelled()) throw Object.assign(new Error('cancel'), { code: 'cancel' });
+      const n = Math.min(CH, total - s0), t0 = s0 / sr, t1 = (s0 + n) / sr;
+      const here = clips.filter(c => c.e > t0 && c.s < t1);
+      let chans;
+      if (here.length){
+        // each clip is placed relative to this piece: one that started earlier continues from where it is at t0
+        const oc = new C(ch, n, sr);
+        for (const c of here){
+          const src = oc.createBufferSource(), g = oc.createGain(); src.buffer = c.buf; g.gain.value = c.gain; src.connect(g); g.connect(oc.destination);
+          const from = Math.max(c.s, t0); src.start(from - t0, c.off + from - c.s, c.e - from);
+        }
+        const buf = await oc.startRendering(); chans = []; for (let k = 0; k < ch; k++) chans.push(buf.getChannelData(k));
+      } else { const z = new Float32Array(n); chans = Array(ch).fill(z); }
+      for (let i = 0; i < n; i += step){
+        const m = Math.min(step, n - i), data = new Float32Array(m * ch);
+        for (let k = 0; k < ch; k++) data.set(chans[k].subarray(i, i + m), k * m);
+        const a = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: m, numberOfChannels: ch, timestamp: Math.round((s0 + i) / sr * 1e6), data });
+        encd.encode(a); a.close(); if (err) throw err;
+        if (encd.encodeQueueSize > 16) await nextFrame();
+      }
+      onProgress(Math.min(1, (s0 + n) / total)); await nextFrame();
+    }
+    await encd.flush();
+  } finally { if (encd.state !== 'closed') encd.close(); }
+  if (err) throw err;
+  sink.flush();
+  return samples.length ? { kind, samples, parts: sink.parts, desc, sampleRate: sr, channels: ch } : { none: true };
 }
 async function pickEncoderConfig(){
   if (!('VideoEncoder' in window) || !('VideoFrame' in window)) return null;
@@ -2972,12 +2998,12 @@ async function encodeMP4(ov, onProgress, isCancelled, withAudio){
   const config = await pickEncoderConfig(); if (!config) throw Object.assign(new Error('codec'), { code: 'codec' });
   if (act) cancelAct();
   await ensureBgAll(); await ensureFonts(allText());
-  const samples = []; let desc = null, err = null;
+  const samples = [], sink = chunkSink(); let desc = null, err = null;
   const encoder = new VideoEncoder({
     output: (chunk, meta) => {
       const d = meta && meta.decoderConfig && meta.decoderConfig.description;
       if (d && !desc) desc = d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength));
-      const b = new Uint8Array(chunk.byteLength); chunk.copyTo(b); samples.push({ data: b, ts: chunk.timestamp, key: chunk.type === 'key' });
+      samples.push({ size: sink.add(chunk), ts: chunk.timestamp, key: chunk.type === 'key' });
     },
     error: e => { err = e; }
   });
@@ -3001,16 +3027,19 @@ async function encodeMP4(ov, onProgress, isCancelled, withAudio){
   } finally { if (encoder.state !== 'closed') encoder.close(); }
   if (err) throw err;
   if (!desc || !samples.length) throw Object.assign(new Error('nodesc'), { code: 'codec' });
-  onProgress(1);
+  sink.flush();
+  const doAudio = withAudio && allClips().length > 0;
+  onProgress(doAudio ? .97 : 1);
   let audio = null, audioNote = '';
-  if (withAudio && allClips().length){
+  if (doAudio){
     try {
       await decodeAllAssets();
-      const mix = await mixdown(total);
-      if (mix){ audio = await encodeAudioTrack(mix, isCancelled); if (!audio) audioNote = 'noenc'; }
+      const r = await encodeMixedAudio(total, isCancelled, p => onProgress(.97 + .03 * p));
+      if (r && r.none) audioNote = 'noenc'; else audio = r;
     } catch (e) { if (e && e.code === 'cancel') throw e; audioNote = 'fail'; console.error(e); }
+    onProgress(1);
   }
-  return { blob: muxMP4(samples, desc, W, H, FPS, audio), audio: audio ? audio.kind : null, audioNote };
+  return { blob: muxMP4({ samples, parts: sink.parts }, desc, W, H, FPS, audio), audio: audio ? audio.kind : null, audioNote };
 }
 
 /* ---------- PDF (storyboard sheets) ---------- */
