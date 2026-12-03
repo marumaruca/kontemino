@@ -27,7 +27,9 @@ PWAでローカルへのインストールに対応。
 
 ## 使い方
 
-GitHub Pages で公開した URL の `apps/board/` を開きます。iPad では Safari の共有メニューから「ホーム画面に追加」して使ってください(端末内の自動保存が消えるのを防げます)。
+https://romanovhiga.github.io/kontemino/
+
+を開くとブラウザ上で起動します。iPad では Safari の共有メニューから「ホーム画面に追加」して使ってください(端末内の自動保存が消えるのを防げます)。
 
 ### Apple PencilとiPadでの操作
 
