@@ -91,6 +91,19 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 .editbar{flex-wrap:nowrap;overflow-x:auto;z-index:4}
 .editbar span{font-family:var(--f-num)}
 #palBar{gap:10px}
+#toolBar{gap:8px 12px;align-items:center;flex-wrap:wrap;overflow-x:visible}
+#toolBar label,#toolBar .tb-curve,#toolBar .tb-name{white-space:nowrap;flex:none}
+#toolBar label{display:inline-flex;align-items:center;gap:6px;color:var(--mute);font-weight:500}
+#toolBar input[type=range]{width:min(120px,12vw);min-width:72px;accent-color:var(--blue);touch-action:none}
+#toolBar output{font-family:var(--f-num);min-width:2.2em;color:var(--ink);font-weight:500}
+#toolBar .tb-name{color:var(--blue);font-weight:700}
+.tb-curve{display:inline-flex;align-items:center;gap:6px;color:var(--mute);font-weight:500}
+#tbCurve{width:72px;height:72px;flex:none;touch-action:none;background:#fff;border-radius:6px;box-shadow:0 0 0 1px var(--line);cursor:pointer}
+#tbCurve .grid{stroke:#e3e6ea;stroke-width:1;fill:none}
+#tbCurve .diag{stroke:#c4c9cf;stroke-width:1;stroke-dasharray:3 3;fill:none}
+#tbCurve .crv{stroke:var(--blue);stroke-width:2;fill:none}
+#tbCurve circle{fill:#fff;stroke:var(--blue);stroke-width:2;cursor:grab}
+#tbPrev{width:150px;height:54px;flex:none;background:#fff;border-radius:6px;box-shadow:0 0 0 1px var(--line)}
 .pal-cmp{display:flex;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line);flex:none}
 .pal-cmp i{display:block;width:22px;height:22px}
 #palBar label{display:inline-flex;align-items:center;gap:5px;color:var(--mute);font-weight:500}
@@ -310,7 +323,6 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
         <button type="button" id="tCamera" data-tool="camera" aria-pressed="false" title="カメラ:カットの中にキーを打ち、枠を動かす(拡大縮小・移動・回転) (K)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="1.8" y="3.5" width="12.4" height="9" rx="1"/><rect x="5" y="5.8" width="6" height="4.4" stroke-dasharray="1.6 1.2"/></svg></button>
       </div>
       <div class="swatches" id="swatches" role="group" aria-label="色"></div>
-      <label class="size" id="sizeBox"><span id="sizeLab">太さ</span><input id="tSize" type="range" min="0" max="1000" value="300"><output id="tSizeOut">5</output></label>
       <span class="sep"></span>
       <button class="btn icon" id="tUndo" type="button" title="元に戻す (Ctrl+Z)" aria-label="元に戻す"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3L2 6l3 3"/><path d="M2.5 6H10a4 4 0 010 8H7"/></svg></button>
       <button class="btn icon" id="tRedo" type="button" title="やり直す (Ctrl+Shift+Z)" aria-label="やり直す"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3l3 3-3 3"/><path d="M13.5 6H6a4 4 0 000 8h3"/></svg></button>
@@ -337,6 +349,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
       <div class="selbar cambar editbar" id="bgBar" role="toolbar" aria-label="下絵" hidden><span id="bgInfo">下絵</span><button class="btn" id="bgLoad" type="button" title="画像ファイルを下絵として読み込む">読み込み</button><button class="btn" id="bgPaste" type="button" title="クリップボードの画像を下絵にする">クリップボード</button><button class="btn danger" id="bgDel" type="button" title="このパネルの下絵を削除">削除</button></div>
       <div class="selbar clipbar" id="clipBar" hidden><span id="clipName">音声</span><label class="size">音量<input id="clipGain" type="range" min="0" max="200" value="100"></label><output id="clipGainOut">100%</output><button class="btn" id="clipSplit" type="button" title="再生ヘッドの位置でこの音声を2つに分ける">分割</button><button class="btn danger" id="clipDel" type="button" title="この音声クリップを削除 (Delete)">削除</button><button class="btn" id="clipNone" type="button">閉じる</button></div>
       <div class="selbar cambar" id="camBar" hidden><span id="camInfo" title="枠をドラッグで移動・角で拡大縮小・上の丸いつまみで回転(Shiftで15°ごと)。動かした時点にキーが打たれます。枠の外をドラッグすると紙が動きます">0+0</span><button class="btn" id="camKey" type="button" title="今の枠をこの時点のキーにする(止めにも使う)">◆ キー</button><button class="btn" id="camDelKey" type="button" title="この時点のキーを削除 (Delete)">キー削除</button><label class="chk" title="動き始めと終わりをゆっくりにする"><input type="checkbox" id="camEase">フェアリング</label><input type="text" id="camLabel" placeholder="表記(自動)" title="PDFに書く表記。空欄なら動きから自動(PAN・T.U・T.B・ROLL)" maxlength="20" autocomplete="off"><button class="btn danger" id="camClear" type="button" title="このカットのカメラワークを消す">消す</button></div>
+      <div class="selbar cambar editbar" id="toolBar" role="toolbar" aria-label="ツールの設定" hidden><span class="tb-name" id="tbName">ペン</span><label>太さ<input id="tbSize" type="range" min="0" max="1000"><output id="tbSizeOut"></output></label><span class="tb-curve" id="tbCurveBox" title="筆圧カーブ: 横が筆圧、縦が太さ。点をドラッグして形を変える(上にふくらませると軽い筆圧でも太くなる)">筆圧<svg id="tbCurve" viewBox="-6 -6 112 112" aria-label="筆圧カーブ"><path class="grid" d="M25 0V100M50 0V100M75 0V100M0 25H100M0 50H100M0 75H100M0 0H100V100H0Z"/><path class="diag" d="M0 100L100 0"/><path class="crv" id="tbCrv"/><circle r="6" data-k="0"/><circle r="6" data-k="1"/></svg><button class="btn" id="tbCurveReset" type="button" title="筆圧カーブを直線(初期)に戻す">直線</button></span><label title="線が手の動きに少し遅れてついてくることで、ぶれをならす。0で補正なし">手ぶれ補正<input id="tbStab" type="range" min="0" max="10" step="1"><output id="tbStabOut"></output></label><canvas id="tbPrev" width="300" height="108" title="試し描き(左から右へ筆圧を強くしていった線)"></canvas><button class="btn" id="tbCancel" type="button" title="バーを開く前の設定に戻す (Esc)">キャンセル</button><button class="btn primary" id="tbOk" type="button" title="この設定で確定してバーを閉じる">確定</button></div>
       <div class="selbar cambar editbar" id="palBar" role="toolbar" aria-label="色の変更" hidden><span class="pal-cmp" title="左: 今の色 / 右: 新しい色"><i id="palOld"></i><i id="palNew"></i></span><label>H<input id="palH" type="range" min="0" max="359" step="1"><output id="palHOut"></output></label><label>S<input id="palS" type="range" min="0" max="100" step="1"><output id="palSOut"></output></label><label>V<input id="palV" type="range" min="0" max="100" step="1"><output id="palVOut"></output></label><span id="palHex"></span><button class="btn" id="palReset" type="button" title="この色を最初の色に戻す(確定で反映)">初期の色</button><button class="btn" id="palCancel" type="button" title="変更をやめる (Esc)">キャンセル</button><button class="btn primary" id="palOk" type="button" title="この色でパレットを変える(プロジェクトに保存)">確定</button></div>
       <div class="selbar cambar editbar" id="panelBar" role="toolbar" aria-label="パネル" hidden><span id="panelInfo">パネル 1-1</span><button class="btn" id="nBefore" type="button" title="選んでいるパネルの前に白紙のパネルを追加">＋ 前に追加</button><button class="btn" id="nAfter" type="button" title="選んでいるパネルの後に白紙のパネルを追加">＋ 後に追加</button><button class="btn" id="nDup" type="button" title="選んでいるパネルを複製して後に追加">複製</button><button class="btn" id="nLeft" type="button" title="カットの中で前へ移動">← 前へ移動</button><button class="btn" id="nRight" type="button" title="カットの中で後へ移動">後へ移動 →</button><button class="btn danger" id="nDel" type="button" title="選んでいるパネルを削除">削除</button></div>
       <div class="selbar cambar editbar" id="cutBar" role="toolbar" aria-label="カット" hidden><span id="cutInfo">CUT 1</span><button class="btn" id="cScene" type="button" aria-pressed="false" title="このカットからを新しいシーンにする(最初のカットは常にシーンの始まり)">シーンの始まり</button><button class="btn" id="cBefore" type="button" title="このカットの前に新しいカットを追加">＋ 前に追加</button><button class="btn" id="cAfter" type="button" title="このカットの後に新しいカットを追加">＋ 後に追加</button><button class="btn" id="cLeft" type="button">← 前へ移動</button><button class="btn" id="cRight" type="button">後へ移動 →</button><button class="btn" id="cSplit" type="button" title="選んでいるパネルから後ろを新しいカットにする">ここで分割</button><button class="btn" id="cMerge" type="button" title="このカットのパネルを前のカットの後ろにつなげる">前のカットと結合</button><button class="btn danger" id="cDel" type="button">カットを削除</button></div>
@@ -442,7 +455,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.15.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.16.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -588,13 +601,24 @@ function setCamKeys(cut, keys, base){
 
 /* ---------- tool settings (kept per device) ---------- */
 // pen / fill remember a palette slot (0-7); `color` is that slot's colour in the open project's palette
-const toolCfg = { pen: { size: 5, slot: 0, color: PALETTE[0][0] }, fill: { size: 48, slot: 2, color: PALETTE[2][0] }, eraser: { size: 24 } };
+// curve: two points of the pressure curve (pressure -> thickness) between (0,0) and (1,1); stab: 手ぶれ補正 0-10.
+// The defaults reproduce the behaviour before these settings existed (straight curve; pen / fill 5, eraser 0).
+const CURVE0 = [[1 / 3, 1 / 3], [2 / 3, 2 / 3]], STAB0 = { pen: 5, fill: 5, eraser: 0 };
+const toolCfg = { pen: { size: 5, slot: 0, color: PALETTE[0][0], curve: CURVE0, stab: 5 }, fill: { size: 48, slot: 2, color: PALETTE[2][0], curve: CURVE0, stab: 5 }, eraser: { size: 24, stab: 0 } };
+function normCurve(c){
+  if (!Array.isArray(c) || c.length !== 2 || !c.every(q => Array.isArray(q) && q.length === 2 && q.every(v => typeof v === 'number' && isFinite(v)))) return CURVE0;
+  const x1 = clamp(c[0][0], .02, .96), x2 = clamp(c[1][0], x1 + .02, .98);
+  const y1 = clamp(c[0][1], 0, 1), out = [[x1, y1], [x2, clamp(c[1][1], y1, 1)]];   // never falls: harder pressure is never thinner
+  return out.every((q, i) => Math.abs(q[0] - CURVE0[i][0]) < 1e-6 && Math.abs(q[1] - CURVE0[i][1]) < 1e-6) ? CURVE0 : out;
+}
 try {
   const s = JSON.parse(localStorage.getItem('konte.tools') || 'null');
   if (s) for (const k of Object.keys(toolCfg)){
     const v = s[k] || {}; const [mn, mx] = TOOLRANGE[k];
     if (typeof v.size === 'number' && isFinite(v.size)) toolCfg[k].size = clamp(v.size, mn, mx);
+    if (Number.isInteger(v.stab)) toolCfg[k].stab = clamp(v.stab, 0, 10);
     if (k === 'eraser') continue;
+    toolCfg[k].curve = normCurve(v.curve);
     if (Number.isInteger(v.slot) && v.slot >= 0 && v.slot < PALETTE.length) toolCfg[k].slot = v.slot;
     else { const i = PALETTE.findIndex(p => p[0] === v.color); if (i >= 0) toolCfg[k].slot = i; }
     toolCfg[k].color = PALETTE[toolCfg[k].slot][0];
@@ -604,6 +628,37 @@ try {
 const palOf = () => (project && project.palette) || PALETTE.map(p => p[0]);
 function syncToolColors(){ const pal = palOf(); for (const k of ['pen', 'fill']) toolCfg[k].color = pal[toolCfg[k].slot]; }
 function saveToolCfg(){ try { localStorage.setItem('konte.tools', JSON.stringify(toolCfg)); } catch {} }
+/* Pressure curve: a monotone cubic through (0,0), the two points and (1,1) (Fritsch-Carlson), so it never wiggles.
+   Evaluated through a 257-entry table rebuilt when the curve changes. */
+function curveTable(c){
+  const X = [0, c[0][0], c[1][0], 1], Y = [0, c[0][1], c[1][1], 1], n = 4, d = [], m = [];
+  for (let i = 0; i < n - 1; i++) d.push((Y[i + 1] - Y[i]) / (X[i + 1] - X[i]));
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++){
+    if (d[i] === 0){ m[i] = m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+    if (h > 9){ const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+  }
+  const T = new Float32Array(257);
+  for (let j = 0; j <= 256; j++){
+    const x = j / 256; let i = 0; while (i < n - 2 && x > X[i + 1]) i++;
+    const hh = X[i + 1] - X[i], t = (x - X[i]) / hh, t2 = t * t, t3 = t2 * t;
+    T[j] = clamp((2 * t3 - 3 * t2 + 1) * Y[i] + (t3 - 2 * t2 + t) * hh * m[i] + (-2 * t3 + 3 * t2) * Y[i + 1] + (t3 - t2) * hh * m[i + 1], 0, 1);
+  }
+  return T;
+}
+const curveCache = new Map();
+function applyCurve(tool, p){
+  const c = toolCfg[tool].curve; if (!c || c === CURVE0) return p;
+  let T = curveCache.get(c); if (!T){ curveCache.clear(); curveCache.set(c, T = curveTable(c)); }
+  const f = clamp(p, 0, 1) * 256, i = Math.min(255, Math.floor(f)); return T[i] + (T[i + 1] - T[i]) * (f - i);
+}
+// 手ぶれ補正 0-10 -> how much each new point lags behind the pen. Level 5 is the old fixed value (.5 pencil, .35 mouse).
+function stabK(tool, isPen){
+  const L = toolCfg[tool].stab, base = isPen ? .5 : .35, top = .9;
+  return L <= 5 ? base * L / 5 : base + (top - base) * (L - 5) / 5;
+}
 
 /* ---------- storage on this device (IndexedDB) ---------- */
 const DB = {
@@ -1331,7 +1386,8 @@ function penPressure(raw, prev){
 function radiusFor(tool, pressure, isPen){
   const r = toolCfg[tool].size / 2;
   if (!isPen) return r;
-  return tool === 'pen' ? r * (.18 + .82 * pressure) : r * (.55 + .45 * pressure);
+  const q = applyCurve(tool, pressure);
+  return tool === 'pen' ? r * (.18 + .82 * q) : r * (.55 + .45 * q);
 }
 function cancelAct(){
   if (!act) return; const t = act.type; act = null;
@@ -1473,7 +1529,7 @@ stage.addEventListener('pointerdown', e => {
   if (Ed.sel) clearSel();
   if (Ed.tool === 'eraser'){
     const R = toolCfg.eraser.size / 2;
-    act = { type: 'erase', pid: e.pointerId, pts: [P], R, live: [P[0], P[1], R] };
+    act = { type: 'erase', pid: e.pointerId, pts: [P], R, live: [P[0], P[1], R], k: stabK('eraser', isPen), sx: P[0], sy: P[1], rx: P[0], ry: P[1] };
     for (const cv of [cvFill, cvLine]) drawDotLive(layerCtx(cv), P[0], P[1], R, '#000', true);
     return;
   }
@@ -1535,15 +1591,16 @@ stage.addEventListener('pointermove', e => {
   }
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
   for (const ev of (evs.length ? evs : [e])){
-    const [x, y] = toFrame(ev.clientX, ev.clientY);
+    let [x, y] = toFrame(ev.clientX, ev.clientY);
     if (act.type === 'erase'){
+      if (act.k){ act.rx = x; act.ry = y; act.sx += (x - act.sx) * (1 - act.k); act.sy += (y - act.sy) * (1 - act.k); x = act.sx; y = act.sy; }
       const L = act.pts[act.pts.length - 1]; if (Math.hypot(x - L[0], y - L[1]) < .9) continue;
       act.pts.push([x, y]); act.live.push(x, y, act.R); const k = act.live.length / 3 - 2;
       for (const cv of [cvFill, cvLine]) drawSegLive(layerCtx(cv), act.live, k, false, '#000', true);
       continue;
     } else {
       // steady the hand-jitter: follow the pen with a little lag (stronger for the pencil's fine sensor noise)
-      const p = act.p, n = p.length / 3, k = act.isPen ? .5 : .35;
+      const p = act.p, n = p.length / 3, k = stabK(act.tool, act.isPen);
       act.rx = x; act.ry = y; act.sx += (x - act.sx) * (1 - k); act.sy += (y - act.sy) * (1 - k);
       if (act.isPen){ const raw = ev.pressure > 0 ? ev.pressure : act.pr; act.pr = penPressure(act.pr + (raw - act.pr) * .5, act.pr); }
       const pr = radiusFor(act.tool, act.isPen ? act.pr : .5, act.isPen);
@@ -1585,6 +1642,8 @@ function endAct(e){
   }
   if (a.type === 'erase'){
     act = null;
+    // with 手ぶれ補正, finish where the pen lifted (as for lines)
+    if (a.k){ const L = a.pts[a.pts.length - 1]; if (Math.hypot(a.rx - L[0], a.ry - L[1]) >= .9) a.pts.push([a.rx, a.ry]); }
     const ns = eraseState(Ed.st(), a.pts, a.R);
     if (ns) Ed.apply(ns); else renderLayers();
     return;
@@ -2361,13 +2420,14 @@ let editBar = null;
 function setEditBar(which){
   editBar = which;
   if (act && act.type === 'bgx') cancelAct();
-  $('#panelBar').hidden = which !== 'panel'; $('#cutBar').hidden = which !== 'cut'; $('#audioBar').hidden = which !== 'audio'; $('#bgBar').hidden = which !== 'bg'; $('#palBar').hidden = which !== 'pal';
+  $('#panelBar').hidden = which !== 'panel'; $('#cutBar').hidden = which !== 'cut'; $('#audioBar').hidden = which !== 'audio'; $('#bgBar').hidden = which !== 'bg'; $('#palBar').hidden = which !== 'pal'; $('#toolBar').hidden = which !== 'tool';
   if (which !== 'pal' && palEdit){ palEdit = null; renderSwatches(); }
+  if (which !== 'tool') toolEdit = null;
   $('#tImg').setAttribute('aria-expanded', which === 'bg');
   $('#pAddPanel').setAttribute('aria-expanded', which === 'panel'); $('#pAdd').setAttribute('aria-expanded', which === 'cut'); $('#pAudio').setAttribute('aria-expanded', which === 'audio');
   stage.classList.toggle('edit-open', !!which);
   if (which !== 'audio'){ if (recording()) stopRec(true); stopTake(); }
-  if (which === 'audio') renderRec(); else if (which === 'bg') renderBgUI(); else if (which === 'pal') renderPalBar(); else if (which) renderDetail();
+  if (which === 'audio') renderRec(); else if (which === 'bg') renderBgUI(); else if (which === 'pal') renderPalBar(); else if (which === 'tool') renderToolBar(); else if (which) renderDetail();
   renderHint(); drawOverlay();
 }
 $('#pAddPanel').onclick = () => setEditBar(editBar === 'panel' ? null : 'panel');
@@ -2375,7 +2435,8 @@ $('#pAdd').onclick = () => setEditBar(editBar === 'cut' ? null : 'cut');
 document.addEventListener('pointerdown', e => {
   // the audio bar stays open (the playhead may be moved before saving a take); it closes with its button, Esc or 保存
   // so does the 下絵 bar (the 下絵 is moved on the stage while it is open)
-  if (editBar && editBar !== 'audio' && editBar !== 'bg' && !e.target.closest('#panelBar, #cutBar, #pAddPanel, #pAdd, #palBar, #swatches')) setEditBar(null);
+  // the tool bar stays open too, so the settings can be tried on the paper; it closes with 確定 / キャンセル / Esc
+  if (editBar && editBar !== 'audio' && editBar !== 'bg' && editBar !== 'tool' && !e.target.closest('#panelBar, #cutBar, #pAddPanel, #pAdd, #palBar, #swatches')) setEditBar(null);
 }, true);
 
 /* ---------- tools ---------- */
@@ -2396,19 +2457,88 @@ function renderTools(){
   $('#swatches').classList.toggle('is-off', !colored);
   renderSwatches();
   for (const s of $('#swatches').children) s.setAttribute('aria-pressed', colored && +s.dataset.i === toolCfg[t].slot);
-  const noSize = t === 'lasso' || t === 'camera';
-  $('#sizeBox').style.visibility = noSize ? 'hidden' : '';   // keep its space so the paper does not jump
-  if (!noSize){ $('#tSize').value = sizeToSlider(t, toolCfg[t].size); $('#tSizeOut').textContent = toolCfg[t].size; $('#sizeLab').textContent = { pen: '線の太さ', fill: '塗りの太さ', eraser: '消しゴム' }[t]; }
+  if (editBar === 'tool') renderToolBar();
   stage.classList.toggle('is-lasso', t === 'lasso');
 }
 function setTool(t){
   if (act) cancelAct();
   if (t !== 'lasso') clearSel();
   if (t === 'pen' || t === 'fill') lastDrawTool = t;
-  if (editBar === 'bg') setEditBar(null);
+  if (editBar === 'bg' || (editBar === 'tool' && !TOOLRANGE[t])) setEditBar(null);
   Ed.tool = t; renderTools(); renderCamUI(); renderSelUI(); renderUndo(); drawOverlay();
 }
-for (const b of document.querySelectorAll('.seg [data-tool]')) b.onclick = () => setTool(b.dataset.tool);
+/* Tool buttons: a click picks the tool; a second click on pen / fill / eraser within 450 ms (counted by hand, as for the
+   swatches, so that it works with a finger or Apple Pencil) opens the tool bar: 太さ, 筆圧カーブ, 手ぶれ補正 for that tool. */
+let toolLast = { t: '', at: 0 };
+for (const b of document.querySelectorAll('.seg [data-tool]')) b.onclick = () => {
+  const t = b.dataset.tool, now = performance.now(), twice = toolLast.t === t && now - toolLast.at < 450;
+  toolLast = twice ? { t: '', at: 0 } : { t, at: now };
+  setTool(t);
+  if (twice && TOOLRANGE[t]) openToolBar();
+};
+/* ---------- tool bar (per tool: 太さ, 筆圧カーブ, 手ぶれ補正) ----------
+   Changes apply at once (so they can be tried on the paper) and are kept on this device; キャンセル / Esc puts back
+   the settings from when the bar was opened. */
+let toolEdit = null;   // { backup: settings of pen / fill / eraser when the bar opened }
+const TOOLNAME = { pen: 'ペン', fill: '塗り', eraser: '消しゴム' };
+function openToolBar(){
+  if (editBar !== 'tool' || !toolEdit){ const backup = {}; for (const k of Object.keys(TOOLNAME)) backup[k] = { size: toolCfg[k].size, stab: toolCfg[k].stab, curve: toolCfg[k].curve }; setEditBar('tool'); toolEdit = { backup }; }
+  renderToolBar();
+}
+function cancelToolBar(){
+  if (toolEdit) for (const [k, v] of Object.entries(toolEdit.backup)){ toolCfg[k].size = v.size; toolCfg[k].stab = v.stab; if (k !== 'eraser') toolCfg[k].curve = v.curve; }
+  saveToolCfg(); setEditBar(null); renderTools(); drawOverlay();
+}
+const curveXY = q => [q[0] * 100, 100 - q[1] * 100];
+function renderToolBar(){
+  const t = Ed.tool, c = toolCfg[t]; if (!TOOLRANGE[t]) return;
+  $('#tbName').textContent = TOOLNAME[t];
+  $('#tbSize').value = sizeToSlider(t, c.size); $('#tbSizeOut').textContent = c.size;
+  $('#tbStab').value = c.stab; $('#tbStabOut').textContent = c.stab;
+  const hasCurve = t !== 'eraser'; $('#tbCurveBox').hidden = !hasCurve;
+  if (hasCurve){
+    const T = curveTable(c.curve); let d = 'M0 100';
+    for (let j = 4; j <= 256; j += 4) d += `L${(j / 256 * 100).toFixed(1)} ${(100 - T[j] * 100).toFixed(1)}`;
+    $('#tbCrv').setAttribute('d', d);
+    $('#tbCurve').querySelectorAll('circle').forEach((el, i) => { const [x, y] = curveXY(c.curve[i]); el.setAttribute('cx', x); el.setAttribute('cy', y); });
+    $('#tbCurveReset').disabled = c.curve === CURVE0;
+  }
+  drawToolPreview();
+}
+// 試し描き: an S-shaped line whose pressure rises from 0 on the left to 1 on the right, drawn as the tool would draw it.
+function drawToolPreview(){
+  const cv = $('#tbPrev'), ctx = cv.getContext('2d'), t = Ed.tool, c = toolCfg[t];
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  const W2 = cv.width, H2 = cv.height, maxR = radiusFor(t, 1, true), sc = Math.min(4, (H2 * .38) / Math.max(1, maxR));
+  const p = [], n = 60;
+  for (let i = 0; i <= n; i++){ const u = i / n, x = 14 + u * (W2 - 28), y = H2 / 2 + Math.sin(u * Math.PI * 2) * H2 * .18;
+    p.push(x / sc, y / sc, t === 'eraser' ? c.size / 2 : radiusFor(t, u, true)); }
+  ctx.scale(sc, sc);
+  drawStrokeTo(ctx, { c: t === 'eraser' ? '#c4c9cf' : (c.color || '#1b1f24'), p: new Float32Array(p) });
+}
+$('#tbSize').addEventListener('input', e => setSize(sliderToSize(Ed.tool, +e.target.value)));
+$('#tbStab').addEventListener('input', e => { const t = Ed.tool; if (!TOOLRANGE[t]) return; toolCfg[t].stab = clamp(Math.round(+e.target.value), 0, 10); saveToolCfg(); renderToolBar(); });
+$('#tbCurveReset').onclick = () => { const t = Ed.tool; if (t === 'eraser' || !TOOLRANGE[t]) return; toolCfg[t].curve = CURVE0; saveToolCfg(); renderToolBar(); };
+$('#tbOk').onclick = () => setEditBar(null);
+$('#tbCancel').onclick = cancelToolBar;
+{ // dragging a point of the curve (the nearer one, so a tap anywhere in the box also moves a point there)
+  const svg = $('#tbCurve'); let drag = -1;
+  const at = e => { const r = svg.getBoundingClientRect(); return [clamp(((e.clientX - r.left) / r.width * 112 - 6) / 100, 0, 1), clamp(1 - ((e.clientY - r.top) / r.height * 112 - 6) / 100, 0, 1)]; };
+  const move = e => {
+    const t = Ed.tool; if (t === 'eraser' || !TOOLRANGE[t]) return;
+    const [x, y] = at(e), c = toolCfg[t].curve.map(q => q.slice());
+    c[drag] = drag === 0 ? [clamp(x, .02, c[1][0] - .02), Math.min(y, c[1][1])] : [clamp(x, c[0][0] + .02, .98), Math.max(y, c[0][1])];
+    toolCfg[t].curve = normCurve(c); renderToolBar();
+  };
+  svg.addEventListener('pointerdown', e => {
+    const t = Ed.tool; if (t === 'eraser' || !TOOLRANGE[t]) return; e.preventDefault();
+    const [x, y] = at(e), c = toolCfg[t].curve; drag = Math.hypot(x - c[0][0], y - c[0][1]) <= Math.hypot(x - c[1][0], y - c[1][1]) ? 0 : 1;
+    svg.setPointerCapture(e.pointerId); move(e);
+  });
+  svg.addEventListener('pointermove', e => { if (drag >= 0) move(e); });
+  const end = () => { if (drag >= 0){ drag = -1; saveToolCfg(); } };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+}
 /* Swatches: a click picks the colour for the pen / fill; a second click on the same swatch within 450 ms
    (counted by hand so that it also works with a finger or Apple Pencil) opens the palette bar to change that colour. */
 let swLast = { i: -1, t: 0 };
@@ -2463,7 +2593,6 @@ $('#palOk').onclick = () => {
   palEdit = null; syncToolColors(); setEditBar(null); renderTools(); changed();
 };
 function setSize(v){ const t = Ed.tool; if (t === 'lasso' || t === 'camera' || !v) return; const [a, b] = TOOLRANGE[t]; toolCfg[t].size = clamp(v, a, b); saveToolCfg(); renderTools(); drawOverlay(); }
-$('#tSize').addEventListener('input', e => setSize(sliderToSize(Ed.tool, +e.target.value)));
 $('#tUndo').onclick = () => undoAny(false);
 $('#tRedo').onclick = () => undoAny(true);
 $('#selDel').onclick = deleteSel;
@@ -2600,6 +2729,7 @@ document.addEventListener('keydown', e => {
   else if ((e.key === 'Delete' || e.key === 'Backspace') && Ed.tool === 'camera' && !selClip){ e.preventDefault(); $('#camDelKey').click(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && Ed.sel){ e.preventDefault(); deleteSel(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && selClip){ e.preventDefault(); deleteClip(); }
+  else if (e.key === 'Escape' && editBar === 'tool') cancelToolBar();
   else if (e.key === 'Escape' && editBar) setEditBar(null);
   else if (e.key === 'Escape'){ if (act && (act.type === 'xform' || act.type === 'lasso')) cancelAct(); else clearSel(); }
   else if (e.key === '[') setSize(toolCfg[Ed.tool] ? toolCfg[Ed.tool].size * .87 : 0);
