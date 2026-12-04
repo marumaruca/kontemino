@@ -183,7 +183,7 @@ textarea:focus,.dur input:focus{border-color:var(--blue);outline:none}
 .aclip.is-sel{box-shadow:0 0 0 2px var(--blue);z-index:2}
 .amarq{position:absolute;z-index:8;border:1px dashed var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent);pointer-events:none}
 .aclip.is-mute{opacity:.45}
-.aclip canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.aclip canvas{position:absolute;top:0;left:0;height:100%;width:100%;pointer-events:none}
 .aname{position:absolute;left:6px;top:1px;right:6px;font-size:10px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .ah{position:absolute;top:0;bottom:0;width:9px;cursor:ew-resize}
 .ah.l{left:0;border-left:3px solid var(--aclip-b)}
@@ -464,7 +464,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.19.0';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.19.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -1922,17 +1922,23 @@ function layoutTimeline(){
     if (kb) kb.innerHTML = camKeys(c).map((k, i) => `<i class="ckey" data-k="${i}" style="left:${clamp(Math.min(k.f, cf - 1) / FPS * pps, 6, bw - 7)}px" title="カメラ キー${keyName(i)} ${fmtSK(k.f)}(ドラッグで時間を変更)"></i>`).join('');
     s += cf;
   });
-  // the ruler is rebuilt only when the zoom changes or the timeline grows past the next whole minute (not on every drag step)
-  const secs = Math.ceil((width - PADL) / pps / 60) * 60, rk = `${pps}|${secs}`;
-  if (rulerKey !== rk){ rulerKey = rk; buildRuler(secs); }
+  // the ruler holds ticks only around the visible part; it is rebuilt just before the next frame when the zoom changes
+  // or the view leaves that part (see updateRuler), not on every drag step
+  rulerSecs = Math.ceil((width - PADL) / pps / 60) * 60;
   layoutAudio(); placePlayhead(); renderTransport(); renderScenes();
 }
-let rulerKey = '';
-function buildRuler(secs){
+let rulerSecs = 0, rulerDone = null;
+function updateRuler(){
+  const vw = tlScroll.clientWidth, v0 = tlScroll.scrollLeft, d = rulerDone;
+  if (d && d.pps === pps && d.secs === rulerSecs && d.x0 <= v0 && d.x1 >= v0 + vw) return;
+  const x0 = Math.max(0, v0 - vw), x1 = v0 + vw * 2;
+  rulerDone = { pps, secs: rulerSecs, x0, x1 }; buildRuler(Math.max(0, (x0 - PADL) / pps - 1), Math.min(rulerSecs, (x1 - PADL) / pps + 1));
+}
+function buildRuler(from, to){
   const lab = [1, 2, 5, 10, 15, 30, 60].find(v => v * pps >= 54) || 60;
   const minor = pps >= 14 ? 1 : 5;
   let html = '';
-  for (let s2 = 0; s2 <= secs; s2 += minor){
+  for (let s2 = Math.floor(from / lab) * lab; s2 <= to; s2 += minor){
     const isLab = s2 % lab === 0; const m = Math.floor(s2 / 60);
     html += `<div class="tick${isLab ? ' lab' : ''}" style="left:${PADL + s2 * pps}px">${isLab ? `<span>${m ? m + ':' + pad2(s2 % 60) : s2 + 's'}</span>` : ''}</div>`;
     if (pps >= 48) for (let q = 1; q < 4; q++) html += `<div class="tick sub" style="left:${PADL + (s2 + q / 4) * pps}px"></div>`;
@@ -2099,22 +2105,56 @@ function buildAudio(layout = true){
   renderClipBar();
 }
 function layoutAudio(){
-  const k = dpr();
+  const els = new Map(); for (const el of tlInner.querySelectorAll('.aclip')) els.set(el.dataset.clip, el);
   for (const { c } of allClips()){
-    const el = tlInner.querySelector(`.aclip[data-clip="${c.id}"]`); if (!el) continue;
-    const w = Math.max(6, c.length / FPS * pps);
-    el.style.left = fx(c.start) + 'px'; el.style.width = w + 'px';
-    const cv = el.firstElementChild, key = `${w}|${c.offset}|${c.length}|${c.asset}|${!!(assets.get(c.asset) || {}).peaks}`;
-    if (cv.dataset.key !== key){ cv.dataset.key = key; drawWave(cv, c, Math.min(4096, Math.round(w * k)), Math.round(34 * k)); }
+    const el = els.get(c.id); if (!el) continue;
+    el.style.left = fx(c.start) + 'px'; el.style.width = Math.max(6, c.length / FPS * pps) + 'px';
   }
+  scheduleWaves();
 }
-function drawWave(cv, c, w, h){
-  cv.width = Math.max(1, w); cv.height = Math.max(1, h); const g = cv.getContext('2d'); g.clearRect(0, 0, w, h);
-  const a = assets.get(c.asset); if (!a || !a.peaks) return;
-  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--wave').trim() || '#2f7d52';
+/* Waveforms are drawn only for the part of each clip that is on screen (plus half a screen on each side), so the cost
+   no longer grows with the number or length of clips. Scrolling within the drawn part costs nothing; while the zoom
+   changes, the drawn part is stretched and redrawn once the zoom stops. */
+let waveColor = '', waveTimer = 0, waveRaf = 0;
+function readWaveColor(){ waveColor = getComputedStyle(document.documentElement).getPropertyValue('--wave').trim() || '#2f7d52'; }
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readWaveColor(); for (const cv of tlInner.querySelectorAll('.aclip canvas')) cv._w = null; updateWaves(); }); } catch {}
+function updateWaves(){
+  clearTimeout(waveTimer); waveTimer = 0;
+  if (tlCompact) return;
+  if (!waveColor) readWaveColor();
+  const k = dpr(), vw = tlScroll.clientWidth, mg = vw * .5, v0 = tlScroll.scrollLeft, v1 = v0 + vw;
+  let later = false; const byId = new Map(allClips().map(x => [x.c.id, x]));
+  for (const el of tlInner.querySelectorAll('.aclip')){
+    const cv = el.firstElementChild, hit = byId.get(el.dataset.clip); if (!hit) continue;
+    const c = hit.c, a = assets.get(c.asset), L = fx(c.start), w = Math.max(6, c.length / FPS * pps);
+    const on0 = Math.max(0, v0 - L), on1 = Math.min(w, v1 - L);   // visible part of the clip, in px from its left edge
+    if (on1 <= on0 || !a || !a.peaks){
+      if (cv._w || cv.width > 1){ cv._w = null; cv.width = cv.height = 1; cv.style.display = 'none'; }
+      continue;
+    }
+    const st = cv._w, key = `${c.asset}|${c.offset}|${c.length}`;
+    if (st && st.key === key){
+      if (st.pps !== pps){ placeWave(cv, st); later = true; continue; }           // zooming: stretch now, redraw when it stops
+      if (st.x0 <= on0 + .5 && st.x1 >= on1 - .5) continue;                     // already drawn
+    }
+    const x0 = Math.max(0, on0 - mg), x1 = Math.min(w, on1 + mg);
+    const s = { key, pps, x0, x1, t0: c.offset / FPS + x0 / pps, t1: c.offset / FPS + x1 / pps };
+    drawWave(cv, a, s, Math.min(8192, Math.max(1, Math.round((x1 - x0) * k))), Math.round(34 * k));
+    cv._w = s; placeWave(cv, s); cv.style.display = '';
+  }
+  if (later) waveTimer = setTimeout(updateWaves, 150);
+}
+// position the drawn part inside its clip; its time range stays fixed, so after a zoom change it is stretched until redrawn
+function placeWave(cv, s){ cv.style.left = s.x0 / s.pps * pps + 'px'; cv.style.width = (s.t1 - s.t0) * pps + 'px'; }
+// run just before the next frame: reading the scroll position right after moving the cuts would force an extra layout
+function scheduleWaves(){ if (!waveRaf) waveRaf = requestAnimationFrame(() => { waveRaf = 0; updateRuler(); updateWaves(); }); }
+tlScroll.addEventListener('scroll', scheduleWaves, { passive: true });
+function drawWave(cv, a, s, w, h){
+  cv.width = w; cv.height = Math.max(1, h); const g = cv.getContext('2d'); g.clearRect(0, 0, w, h);
+  g.fillStyle = waveColor;
   // display only: scale each sound to its own loudest peak and use a square-root curve so quiet speech is still visible
   if (!a.pmax) a.pmax = Math.max(.01, a.peaks.reduce((m, v) => v > m ? v : m, 0));
-  const pk = a.peaks, norm = 1 / a.pmax, perSec = 100, t0 = c.offset / FPS, t1 = (c.offset + c.length) / FPS, mid = h * .58, amp = h * .4;
+  const pk = a.peaks, norm = 1 / a.pmax, perSec = 100, t0 = s.t0, t1 = s.t1, mid = h * .58, amp = h * .4;
   for (let x = 0; x < w; x++){
     const i0 = Math.floor((t0 + (t1 - t0) * x / w) * perSec), i1 = Math.max(i0 + 1, Math.floor((t0 + (t1 - t0) * (x + 1) / w) * perSec));
     let m = 0; for (let i = i0; i < i1 && i < pk.length; i++) if (pk[i] > m) m = pk[i];
@@ -2790,6 +2830,7 @@ function setCompact(on){
   const b = $('#pCompact'); b.setAttribute('aria-pressed', on); b.title = on ? 'タイムラインを元の大きさに戻す' : 'タイムラインを小さくする'; b.setAttribute('aria-label', b.title);
   $('#compactIco').innerHTML = on ? '<path d="M3 11h10L8 4z"/>' : '<path d="M3 5h10l-5 7z"/>';
   if (on && selClips.size) selectClip(null);
+  if (!on) scheduleWaves();
 }
 $('#pCompact').onclick = () => setCompact(!tlCompact);
 try { if (localStorage.getItem('konte.tlCompact') === '1') setCompact(true); } catch {}
