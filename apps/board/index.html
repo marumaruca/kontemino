@@ -464,7 +464,7 @@ dialog::backdrop{background:rgba(10,14,18,.45)}
 
 <script>
 'use strict';
-const APP_NAME = 'kontemino', APP_VERSION = '0.19.1';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
+const APP_NAME = 'kontemino', APP_VERSION = '0.19.2';   // see CHANGELOG.md; internal ids ('konte-desk' etc.) stay unchanged for compatibility
 const FPS = 24, W = 1920, H = 1080;
 const UIF = '"Zen Kaku Gothic New","Noto Sans JP","Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif';
 const MONOF = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace';
@@ -2078,7 +2078,8 @@ function endTl(e){
     else if (!t.moved){ seekCut(t.cut, t.cut.camera.keys[t.k].f); if (Ed.tool !== 'camera') setTool('camera'); }
     return;
   }
-  if (t.mode === 'press' && e.type === 'pointerup'){ selectPanel(t.pid, true); return; }
+  // a tap on a panel only selects it: the playhead and the scroll position stay where they are (0.19.2)
+  if (t.mode === 'press' && e.type === 'pointerup'){ if (playing) stopPlay(); selectPanel(t.pid, false, true); return; }
   if (t.mode === 'move'){
     t.blk.classList.remove('is-drag'); t.blk.style.transform = '';
     if (e.type === 'pointerup' && t.target != null){
@@ -2541,11 +2542,11 @@ function toggleScene(){
 $('#inAction').addEventListener('input', e => { const p = curPanel(); if (p){ p.action = e.target.value; changed(); } });
 $('#inDialogue').addEventListener('input', e => { const p = curPanel(); if (p){ p.dialogue = e.target.value; changed(); } });
 
-function selectPanel(pid, movePlayhead){
+function selectPanel(pid, movePlayhead, noScroll){
   if (playing && movePlayhead) stopPlay();
   if (pid !== selPid){ selPid = pid; markSelected(); renderDetail(); Ed.load(pid); }
   if (movePlayhead){ playhead = panelStart(pid); placePlayhead(); renderTC(); }
-  scrollToPanel(pid);
+  if (!noScroll) scrollToPanel(pid);
 }
 function afterStructure(pid, A){ if (A) applyAnchors(A); fixScenes(); changed(); buildTimeline(); selPid = null; selectPanel(pid, true); renderDetail(); }
 function addPanel(offset, dup){
