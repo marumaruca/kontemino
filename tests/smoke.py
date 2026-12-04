@@ -84,6 +84,13 @@ async def main():
         await page.mouse.move(hb['x'] + 6, hb['y'] + 30); await page.mouse.down()
         await page.mouse.move(hb['x'] + 6 + pps * .4, hb['y'] + 30, steps=5); await page.mouse.up()
         check('panel length snaps to 6', await ev('curPanel().frames % 6') == 0, str(await ev('curPanel().frames')))
+        # clicking a panel on the timeline selects it but leaves the playhead and the scroll where they are (0.19.2)
+        prev = await ev('selPid'); await ev("playhead = 5; placePlayhead(); renderTC()"); sl0 = await ev('tlScroll.scrollLeft')
+        other = await ev("allPanels().find(p => p.id !== selPid).id")
+        ob = await page.locator(f'.pnl[data-id="{other}"]').bounding_box() if await page.locator(f'.pnl[data-id="{other}"]').count() else None
+        if ob: await page.mouse.click(ob['x'] + ob['width'] / 2, ob['y'] + 20)
+        check('panel click keeps the playhead', ob is not None and await ev('selPid') == other and await ev('playhead') == 5 and await ev('tlScroll.scrollLeft') == sl0)
+        await ev(f"selectPanel('{prev}', true)")
         # split / merge
         await bar('cut'); await page.click('#cSplit'); n1 = await ev('project.cuts.length'); await page.click('#cMerge')
         check('split + merge', n1 == await ev('project.cuts.length') + 1)
